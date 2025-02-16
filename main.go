@@ -1,14 +1,35 @@
 package main
 
 import (
+	"grocery/cors" // Import your CORS package
 	"grocery/database"
+	"grocery/repo"
+	"grocery/resource"
+	"grocery/service"
 	"log"
+
+	"github.com/gin-gonic/gin"
 )
 
+func getService() *service.GroceryListService {
+	repo := &repo.Repository{DB: database.GetClinet()}
+	return &service.GroceryListService{Repository: repo}
+}
 func main() {
 	err := database.Connect()
 	if err != nil {
 		log.Println("Error while connecting to database")
-		return 
+		return
+	}
+	router := gin.Default()
+	cors.ApplyCORS(router)
+	tempResource := &resource.Resource{}
+	tempResource.Inject(getService())
+	tempResource.SetupRoutes(router)
+
+	// Start the server on port 8080
+	log.Println("Server running on :8080")
+	if err := router.Run(":1305"); err != nil {
+		log.Fatal("Failed to start server:", err)
 	}
 }

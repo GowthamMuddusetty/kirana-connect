@@ -1,10 +1,8 @@
 package service
 
-import (
-	"database/sql"
-)
+import "grocery/common"
 
 type GroceryServiceInterface interface {
-	AddGrocery(payload map[string]interface{}, tx *sql.Tx)
-	GetGroceryList(tx *sql.Tx)
+	AddGrocery(payload map[string]interface{}) common.HTTPResponse
+	GetGroceryList() common.HTTPResponse
 }
