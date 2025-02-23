@@ -5,15 +5,15 @@ import (
 	"grocery/database"
 	"grocery/repo"
 	"grocery/resource"
-	"grocery/service"
+	grocery_service "grocery/service/grocery_list"
 	"log"
 
 	"github.com/gin-gonic/gin"
 )
 
-func getService() *service.GroceryListService {
+func getService() *grocery_service.GroceryListService {
 	repo := &repo.Repository{DB: database.GetClinet()}
-	return &service.GroceryListService{Repository: repo}
+	return &grocery_service.GroceryListService{Repository: repo}
 }
 func main() {
 	err := database.Connect()
