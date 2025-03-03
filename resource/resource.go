@@ -68,10 +68,20 @@ func (r *Resource) GetGrocery(c *gin.Context) {
 	c.JSON(response.Status, response)
 }
 
+func (r *Resource) GetGroceryById(c *gin.Context) {
+	common.Logger.Println("Got Request For GetGroceryById")
+	tx := BeginTransaction(c)
+	defer Recover(c, tx)
+	grocery_id := c.Param("id")
+	response := r.Grocery.GetGroceryById(grocery_id, tx)
+	c.JSON(response.Status, response)
+}
+
 func (r *Resource) SetupRoutes(router *gin.Engine) {
 	api := router.Group("/grocery")
 	{
 		api.POST("/add", r.AddGrocery)
 		api.GET("/list", r.GetGrocery)
+		api.GET("/:id", r.GetGroceryById)
 	}
 }

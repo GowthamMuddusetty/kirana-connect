@@ -3,7 +3,7 @@ package main
 import (
 	"grocery/cors" // Import your CORS package
 	"grocery/database"
-	"grocery/repo"
+	grocerylist "grocery/repo/grocery_list"
 	"grocery/resource"
 	grocery_service "grocery/service/grocery_list"
 	"log"
@@ -12,8 +12,8 @@ import (
 )
 
 func getService() *grocery_service.GroceryListService {
-	repo := &repo.Repository{DB: database.GetClinet()}
-	return &grocery_service.GroceryListService{Repository: repo}
+	groceryRepo := &grocerylist.GroceryRepository{DB: database.GetClinet()}
+	return &grocery_service.GroceryListService{GroceryRepo: groceryRepo}
 }
 func main() {
 	err := database.Connect()
