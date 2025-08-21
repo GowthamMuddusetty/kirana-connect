@@ -3,6 +3,7 @@
 
 # 🚀 Running MySQL with Docker Compose
 The application requires a MySQL database. A docker-compose.yml file is already provided.
+    
     ``` 
     docker-compose up -d 
     ```
