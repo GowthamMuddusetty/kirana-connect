@@ -2,7 +2,7 @@
     mysql -h 127.0.0.1 -P 3306 -u root -p grocery
 
 # 🚀 Running MySQL with Docker Compose
-    The application requires a MySQL database. A docker-compose.yml file is already provided.
+The application requires a MySQL database. A docker-compose.yml file is already provided.
     docker-compose up -d
 
 # 🛠️ Building and Running Grocery Application
