@@ -1,11 +1,12 @@
 package main
 
 import (
-	"grocery/cors" // Import your CORS package
-	"grocery/database"
-	grocerylist "grocery/repo/grocery_list"
-	"grocery/resource"
-	grocery_service "grocery/service/grocery_list"
+	"github.com/GowthamMuddusetty/grocery_shop/cors" 
+	"github.com/GowthamMuddusetty/grocery_shop/database"
+	// gqlserver "github.com/GowthamMuddusetty/grocery_shop/gqlServer"
+	grocerylist "github.com/GowthamMuddusetty/grocery_shop/repo/grocery_list"
+	"github.com/GowthamMuddusetty/grocery_shop/resource"
+	grocery_service "github.com/GowthamMuddusetty/grocery_shop/service/grocery_list"
 	"log"
 
 	"github.com/gin-gonic/gin"
@@ -21,6 +22,10 @@ func main() {
 		log.Println("Error while connecting to database")
 		return
 	}
+
+	// Start gql server in a separate goroutine
+	// go gqlserver.StartServer()
+
 	router := gin.Default()
 	cors.ApplyCORS(router)
 	tempResource := &resource.Resource{}

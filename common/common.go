@@ -16,7 +16,7 @@ type HTTPResponse struct {
 }
 
 func LogWithFileInfo(message string) {
-	_, file, line, _ := runtime.Caller(1) // Get caller info
+	_, file, line, _ := runtime.Caller(1)
 	log.Printf("[%s:%d] %s\n", file, line, message)
 }
 
@@ -34,8 +34,8 @@ func ExtractInsertComponents(payload map[string]interface{}) ([]string, []string
 
 	for k, v := range payload {
 		keys = append(keys, k)
-		placeholders = append(placeholders, "?") // SQL placeholder
-		values = append(values, v)               // Store values
+		placeholders = append(placeholders, "?") 
+		values = append(values, v)               
 	}
 
 	return keys, placeholders, values
@@ -43,7 +43,7 @@ func ExtractInsertComponents(payload map[string]interface{}) ([]string, []string
 
 func ConvertBinaryToUUID(binUUID []byte) string {
 	if len(binUUID) != 16 {
-		return "" // Return empty if not a valid 16-byte UUID
+		return "" 
 	}
 	hexStr := hex.EncodeToString(binUUID)
 	return fmt.Sprintf("%s-%s-%s-%s-%s", hexStr[0:8], hexStr[8:12], hexStr[12:16], hexStr[16:20], hexStr[20:])

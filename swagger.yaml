@@ -1,0 +1,173 @@
+openapi: 3.0.3
+info:
+  title: Grocery API
+  version: 1.0.0
+  description: API documentation for Grocery application
+
+servers:
+  - url: http://localhost:1305
+
+paths:
+  /grocery/list:
+    get:
+      summary: Get all grocery items
+      responses:
+        "200":
+          description: List of groceries
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  _msg:
+                    type: string
+                    example: grocery list
+                  _status:
+                    type: integer
+                    example: 200
+                  _data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Grocery"
+                  _totalcount:
+                    type: integer
+                    example: 1
+
+  /grocery/add:
+    post:
+      summary: Add a new grocery item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                item_name:
+                  type: string
+                  example: Milk
+                quantity:
+                  type: integer
+                  example: 10
+                category:
+                  type: string
+                  example: Dairy
+      responses:
+        "201":
+          description: Grocery created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  _msg:
+                    type: string
+                    example: grocery created successfully
+                  _status:
+                    type: integer
+                    example: 201
+                  _data:
+                    $ref: "#/components/schemas/Grocery"
+                  _totalcount:
+                    type: integer
+                    example: 1
+
+  /grocery/{id}:
+    get:
+      summary: Get grocery item by ID
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Grocery item
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  _msg:
+                    type: string
+                    example: grocery item
+                  _status:
+                    type: integer
+                    example: 200
+                  _data:
+                    $ref: "#/components/schemas/Grocery"
+                  _totalcount:
+                    type: integer
+                    example: 1
+
+    patch:
+      summary: Update grocery item by ID
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                item_name:
+                  type: string
+                  example: Curd
+                quantity:
+                  type: integer
+                  example: 12
+                category:
+                  type: string
+                  example: Dairy
+      responses:
+        "200":
+          description: Grocery item updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  _msg:
+                    type: string
+                    example: "Update successful for ID: 3c95ac5b-2493-48d1-9ce4-fdcbb5ac266c"
+                  _status:
+                    type: integer
+                    example: 200
+                  _data:
+                    type: object
+                    nullable: true
+                    example: null
+                  _totalcount:
+                    type: integer
+                    example: 1
+
+components:
+  schemas:
+    Grocery:
+      type: object
+      properties:
+        ID:
+          type: string
+          format: uuid
+          example: 3c95ac5b-2493-48d1-9ce4-fdcbb5ac266c
+        item_name:
+          type: string
+          example: Milk
+        quantity:
+          type: integer
+          example: 10
+        category:
+          type: string
+          example: Dairy
+        AddedDate:
+          type: string
+          format: date-time
+          example: 2025-08-20T17:12:36Z

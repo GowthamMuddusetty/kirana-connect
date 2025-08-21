@@ -1,0 +1,26 @@
+# GraphQL schema example
+#
+# https://gqlgen.com/getting-started/
+
+type Grocery {
+  id: ID!
+  itemName: String!
+  quantity: Int!
+  category: String!
+  addedDate: String!
+}
+
+type Query {
+  groceryList: [Grocery!]!
+  groceryById(id: ID!): Grocery
+}
+
+input NewGrocery {
+  item_name: String!
+  quantity: Int!
+  category: String!
+}
+
+type Mutation {
+  addGrocery(input: NewGrocery!): Grocery!
+}

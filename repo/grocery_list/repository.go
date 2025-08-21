@@ -3,37 +3,55 @@ package grocerylist
 import (
 	"database/sql"
 	"fmt"
-	"grocery/common"
-	"grocery/model"
-	"log"
+	"strings"
 	"time"
+
+	"github.com/GowthamMuddusetty/grocery_shop/common"
+	"github.com/GowthamMuddusetty/grocery_shop/types"
+
+	"github.com/google/uuid"
 )
 
 type GroceryRepository struct {
 	DB *sql.DB
 }
 
-func (repo *GroceryRepository) Insert(grocery_item model.GroceryItem, tableName string, tx *sql.Tx) error {
+func (repo *GroceryRepository) Insert(grocery_item types.GroceryItem, tableName string, tx *sql.Tx) (types.GroceryItem, error) {
+
+	newUUID := uuid.New().String()
+	// Convert time to IST
+	loc, _ := time.LoadLocation("Asia/Kolkata")
+	currentTime := time.Now().In(loc) // Get IST time
+
+	// Format time to MySQL DATETIME format
+	formattedTime := currentTime.Format("2006-01-02 15:04:05")
 
 	// Manually extract struct fields (assuming GroceryItem has these fields)
-	query := fmt.Sprintf("INSERT INTO %s (item_name, quantity,category) VALUES (?, ?, ?)", tableName)
+	query := fmt.Sprintf("INSERT INTO %s (id, item_name, quantity, category, added_date) VALUES (UUID_TO_BIN(?), ?, ?, ?, ?)", tableName)
 
 	// Log the query (without values for security)
-	log.Println("Executing Query:", query)
+	common.Logger.Println("Executing Query:", query)
 
-	result, err := tx.Exec(query, grocery_item.ItemName, grocery_item.Quantity, grocery_item.Category)
+	result, err := tx.Exec(query, newUUID, grocery_item.ItemName, grocery_item.Quantity, grocery_item.Category, formattedTime)
 	if err != nil {
-		_ = tx.Rollback() // Rollback on failure
-		return fmt.Errorf("failed to insert record: %v", err)
+		return types.GroceryItem{}, fmt.Errorf("failed to insert record: %v", err)
 	}
 
-	rowsAffected, _ := result.RowsAffected()
-	common.Logger.Printf("Record inserted successfully, Rows Affected: %d", rowsAffected)
+	common.Logger.Println("result: ", result)
 
-	return nil
+	// Convert before returning
+	insertedGrocery := types.GroceryItem{
+		ID:        newUUID,
+		ItemName:  grocery_item.ItemName,
+		Quantity:  grocery_item.Quantity,
+		Category:  grocery_item.Category,
+		AddedDate: currentTime.In(loc), // Ensure IST before returning
+	}
+
+	return insertedGrocery, nil
 }
 
-func (repo *GroceryRepository) GetAll(tableName string, db_fields []string, tx *sql.Tx) ([]model.GroceryItem, error) {
+func (repo *GroceryRepository) GetAll(tableName string, db_fields []string, tx *sql.Tx) ([]types.GroceryItem, error) {
 	// Construct the dynamic query
 	query := fmt.Sprintf("SELECT %v FROM %s", common.ConstructDBColumns(db_fields), tableName)
 	common.Logger.Print(query) // Use Logger.Print instead of Logger.Printf
@@ -44,11 +62,11 @@ func (repo *GroceryRepository) GetAll(tableName string, db_fields []string, tx *
 	defer rows.Close()
 
 	// Slice to hold the results
-	var groceryItems []model.GroceryItem
+	var groceryItems []types.GroceryItem
 
 	// Iterate over the rows
 	for rows.Next() {
-		var item model.GroceryItem
+		var item types.GroceryItem
 		var idBytes []byte        // Temporary variable to hold the binary UUID
 		var addedDateBytes []byte // Scan into []byte first
 
@@ -79,17 +97,17 @@ func (repo *GroceryRepository) GetAll(tableName string, db_fields []string, tx *
 	return groceryItems, nil
 }
 
-func (repo *GroceryRepository) GetById(groceryId string, db_fields []string, tx *sql.Tx) (model.GroceryItem, error) {
+func (repo *GroceryRepository) GetById(groceryId string, db_fields []string, tx *sql.Tx) (types.GroceryItem, error) {
 	query := fmt.Sprintf("SELECT %v FROM %s WHERE id = UUID_TO_BIN(?)", common.ConstructDBColumns(db_fields), common.GROCERY)
 	common.Logger.Print(query)
 
 	rows, err := tx.Query(query, groceryId)
 	if err != nil {
-		return model.GroceryItem{}, fmt.Errorf("failed to fetch records: %v", err)
+		return types.GroceryItem{}, fmt.Errorf("failed to fetch records: %v", err)
 	}
 	defer rows.Close()
 
-	var groceryItem model.GroceryItem
+	var groceryItem types.GroceryItem
 
 	for rows.Next() {
 		var idBytes []byte
@@ -103,20 +121,47 @@ func (repo *GroceryRepository) GetById(groceryId string, db_fields []string, tx 
 			&addedDateBytes,
 		)
 		if err != nil {
-			return model.GroceryItem{}, fmt.Errorf("failed to scan row: %v", err)
+			return types.GroceryItem{}, fmt.Errorf("failed to scan row: %v", err)
 		}
 
 		groceryItem.ID = common.ConvertBinaryToUUID(idBytes)
 
 		addedDate, err := time.Parse("2006-01-02 15:04:05", string(addedDateBytes))
 		if err != nil {
-			return model.GroceryItem{}, fmt.Errorf("failed to parse added_date: %v", err)
+			return types.GroceryItem{}, fmt.Errorf("failed to parse added_date: %v", err)
 		}
 		groceryItem.AddedDate = addedDate
 	}
 	return groceryItem, nil
 }
 
-func (repo *GroceryRepository) UpdateGrocery(filters map[string]interface{}, tx *sql.Tx) error{
+func (repo *GroceryRepository) UpdateGrocery(groceryId string, payload map[string]interface{}, tx *sql.Tx) error {
+	setClause := []string{}
+	values := []interface{}{}
+
+	for field, value := range payload {
+		setClause = append(setClause, fmt.Sprintf("%s = ?", field))
+		values = append(values, value)
+	}
+	values = append(values, groceryId)
+
+	query := fmt.Sprintf("UPDATE %s SET %s WHERE id = UUID_TO_BIN(?)", common.GROCERY, strings.Join(setClause, ", "))
+
+	common.Logger.Print(query)
+
+	res, err := tx.Exec(query, values...)
+	if err != nil {
+		return fmt.Errorf("failed to update grocery item: %v", err)
+	}
+
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to get rows affected: %v", err)
+	}
+
+	if rows != 1 {
+		return fmt.Errorf("no grocery item updated for id: %s", groceryId)
+	}
+
 	return nil
 }
