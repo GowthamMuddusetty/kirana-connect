@@ -1,0 +1,51 @@
+package infra
+
+import (
+	"database/sql"
+	"fmt"
+	"github.com/gin-gonic/gin"
+	"runtime/debug"
+
+	"github.com/GowthamMuddusetty/grocery_shop/pkg/logger"
+		"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
+	"github.com/GowthamMuddusetty/grocery_shop/internal/database"
+)
+
+// BeginTransaction starts a new SQL transaction scoped to the request context.
+func BeginTransaction(ctx *gin.Context) *sql.Tx {
+	tx, err := database.GetClient().BeginTx(ctx, nil)
+	if err != nil {
+		panic(err)
+	}
+	return tx
+}
+
+// HandleTransaction commits or rolls back the transaction based on expected HTTP status.
+func HandleTransaction(actualStatus, expectedStatus int, tx *sql.Tx) {
+	if actualStatus == expectedStatus {
+		tx.Commit()
+	} else {
+		tx.Rollback()
+	}
+}
+
+// Recover handles panics, logs stack trace, and ensures rollback.
+func Recover(ctx *gin.Context, tx *sql.Tx) {
+	if r := recover(); r != nil {
+		fmt.Println("Recovered from panic:", r)
+
+		logger.Logger.Println("Stack Trace:\n", string(debug.Stack()))
+
+		// Always rollback when a panic occurs
+		_ = tx.Rollback()
+
+		ctx.JSON(500, gin.H{
+			"error": utils.HTTPResponse{
+				Msg:        "Internal Server Error",
+				Status:     500,
+				Data:       nil,
+				TotalCount: 0,
+			},
+		})
+	}
+}

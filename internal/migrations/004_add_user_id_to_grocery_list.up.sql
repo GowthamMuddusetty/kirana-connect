@@ -1,0 +1,2 @@
+ALTER TABLE grocery_list
+ADD COLUMN user_id BINARY(16) NULL;
