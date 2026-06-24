@@ -1,31 +1,30 @@
-# Use the official Go 1.23.5 image as base
-FROM golang:1.23.5 as builder
+# Build the Go application
+FROM golang:1.23.5-alpine AS builder
 
-# Set the working directory inside the container
 WORKDIR /app
+
+# Install build dependencies needed by packages that use CGO.
+RUN apk add --no-cache gcc musl-dev
 
 # Copy Go modules manifests and download dependencies
 COPY go.mod go.sum ./
 RUN go mod download
 
-# Copy the entire source code
-COPY ./main.go .
+# Copy the source code and build the server binary.
+COPY . .
+RUN go build -o /app/grocery-shop ./cmd/server
 
-# Build the application
-RUN go build -o main .
+# Run the compiled binary in a minimal image
+FROM alpine:3.20
 
-# Use a minimal base image for production
-FROM alpine:latest
+WORKDIR /app
 
-# Set working directory
-WORKDIR /root/
+RUN apk add --no-cache ca-certificates
 
-# Install necessary dependencies
-RUN apk --no-cache add ca-certificates
+COPY --from=builder /app/grocery-shop ./grocery-shop
 
-# Copy built binary from the builder stage
-COPY --from=builder /app/main .
+COPY --from=builder /app/internal/migrations ./internal/migrations
 
+EXPOSE 8080
 
-# Start the application
-CMD ["./main"]
+CMD ["./grocery-shop"]
