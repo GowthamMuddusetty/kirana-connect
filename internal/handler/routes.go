@@ -9,5 +9,6 @@ func SetupRoutes(router *gin.Engine, groceryHandler *GroceryHandler) {
 		g.GET("/list", groceryHandler.GetGroceryList)
 		g.GET("/:id", groceryHandler.GetGroceryByID)
 		g.PATCH("/:id", groceryHandler.UpdateGrocery)
+		g.DELETE("/:id", groceryHandler.DeleteGrocery)
 	}
 }

@@ -7,11 +7,12 @@ package graph
 import (
 	"context"
 	"fmt"
-	"github.com/GowthamMuddusetty/grocery_shop/pkg/logger"
-		"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
-	"github.com/GowthamMuddusetty/grocery_shop/internal/database"
+
 	"github.com/GowthamMuddusetty/grocery_shop/api/graph/model"
-	"github.com/GowthamMuddusetty/grocery_shop/internal/types"
+	"github.com/GowthamMuddusetty/grocery_shop/internal/database"
+	"github.com/GowthamMuddusetty/grocery_shop/internal/dto"
+	"github.com/GowthamMuddusetty/grocery_shop/pkg/logger"
+	"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
 )
 
 // AddGrocery is the resolver for the addGrocery field.
@@ -22,7 +23,7 @@ func (r *mutationResolver) AddGrocery(ctx context.Context, input model.NewGrocer
 	}
 
 	// Convert GraphQL model (input) to database model (GroceryItem)
-	groceryItem := types.GroceryItem{
+	groceryItem := dto.CreateGroceryRequest{
 		ItemName: input.ItemName,
 		Quantity: int(input.Quantity),
 		Category: input.Category,
@@ -30,7 +31,7 @@ func (r *mutationResolver) AddGrocery(ctx context.Context, input model.NewGrocer
 	insertedRecord, err := r.GroceryRepo.Insert(groceryItem, utils.GROCERY, tx)
 	if err != nil {
 		_ = tx.Rollback()
-		logger.Logger.Fatalf("%v", err)
+		logger.Logger.Errorf("failed to insert grocery: %v", err)
 		return nil, fmt.Errorf("failed to insert grocery item into db: %w", err)
 	}
 

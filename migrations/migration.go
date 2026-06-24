@@ -2,14 +2,14 @@ package migrations
 
 import (
 	"database/sql"
-	"io/ioutil"
-	"log"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/GowthamMuddusetty/grocery_shop/internal/database"
+	"github.com/GowthamMuddusetty/grocery_shop/pkg/logger"
 )
 
 type Migration struct {
@@ -38,7 +38,7 @@ func RunMigrations() {
 		}
 	}
 
-	log.Println("All migrations applied successfully")
+	logger.Logger.Info("All migrations applied successfully")
 }
 
 func createMigrationTable(db *sql.DB) {
@@ -49,14 +49,14 @@ func createMigrationTable(db *sql.DB) {
 		)
 	`)
 	if err != nil {
-		log.Fatalf("Failed to create schema_migrations: %v", err)
+		logger.Logger.Fatalf("Failed to create schema_migrations: %v", err)
 	}
 }
 
 func loadMigrationFiles() []Migration {
 	files, err := filepath.Glob("internal/migrations/*.up.sql")
 	if err != nil {
-		log.Fatalf("Error loading migration files: %v", err)
+		logger.Logger.Fatalf("Error loading migration files: %v", err)
 	}
 
 	var migrations []Migration
@@ -80,34 +80,33 @@ func isMigrationApplied(db *sql.DB, version string) bool {
 	).Scan(&exists)
 
 	if err != nil {
-		log.Fatalf("Failed checking migration version: %v", err)
+		logger.Logger.Fatalf("Failed checking migration version: %v", err)
 	}
 
 	return exists
 }
 
 func applyMigration(db *sql.DB, m Migration) {
-	log.Println("Applying migration:", m.Path)
+	logger.Logger.Infof("Applying migration: %s", m.Path)
 
-	content, err := ioutil.ReadFile(m.Path)
+	content, err := os.ReadFile(m.Path)
 	if err != nil {
-		log.Fatalf("Failed to read file %s: %v", m.Path, err)
+		logger.Logger.Fatalf("Failed to read file %s: %v", m.Path, err)
 	}
 
 	_, execErr := db.Exec(string(content))
 	if execErr != nil {
-		log.Fatalf("Migration failed (%s): %v", m.Path, execErr)
+		logger.Logger.Fatalf("Migration failed (%s): %v", m.Path, execErr)
 	}
 
-	// Insert version entry
 	_, insertErr := db.Exec(
 		"INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
 		m.Version,
 		time.Now(),
 	)
 	if insertErr != nil {
-		log.Fatalf("Failed to record migration version: %v", insertErr)
+		logger.Logger.Fatalf("Failed to record migration version: %v", insertErr)
 	}
 
-	log.Println("Applied migration:", m.Path)
+	logger.Logger.Infof("Applied migration: %s", m.Path)
 }

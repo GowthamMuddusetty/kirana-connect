@@ -3,48 +3,58 @@ package service
 import (
 	"database/sql"
 	"fmt"
-	"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
+
+	"github.com/GowthamMuddusetty/grocery_shop/internal/dto"
 	grocerylist "github.com/GowthamMuddusetty/grocery_shop/internal/repo/grocery_list"
-	"github.com/GowthamMuddusetty/grocery_shop/internal/types"
+	"github.com/GowthamMuddusetty/grocery_shop/pkg/logger"
+	"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
 )
 
 type GroceryListService struct {
 	GroceryRepo grocerylist.RepositoryInterface
 }
 
-func (service *GroceryListService) AddGrocery(grocery_item types.GroceryItem, tx *sql.Tx) utils.HTTPResponse {
-	newItem, err := service.GroceryRepo.Insert(grocery_item, utils.GROCERY, tx)
+func (service *GroceryListService) AddGrocery(groceryItem dto.CreateGroceryRequest, tx *sql.Tx) utils.HTTPResponse {
+	newItem, err := service.GroceryRepo.Insert(groceryItem, utils.GROCERY, tx)
 	if err != nil {
-		// common.Logger.Fatalf("%v", err)
+		logger.Logger.Errorf("failed to add grocery: %v", err)
 		return utils.HTTPResponse{Msg: err.Error(), Status: 500, Data: nil, TotalCount: 0}
 	}
 	return utils.HTTPResponse{Msg: "grocery created successfully", Status: 201, Data: newItem, TotalCount: 1}
 }
 
 func (service *GroceryListService) GetGroceryList(tx *sql.Tx) utils.HTTPResponse {
-	grocery_list, err := service.GroceryRepo.GetAll(utils.GROCERY, nil, tx)
+	groceryList, err := service.GroceryRepo.GetAll(utils.GROCERY, nil, tx)
 	if err != nil {
-		// utils.Logger.Fatalf("%v", err)
+		logger.Logger.Errorf("failed to get grocery list: %v", err)
 		return utils.HTTPResponse{Msg: err.Error(), Status: 500, Data: nil, TotalCount: 0}
 	}
-	return utils.HTTPResponse{Msg: "grocery list", Status: 200, Data: grocery_list, TotalCount: int64(len(grocery_list))}
+	return utils.HTTPResponse{Msg: "grocery list", Status: 200, Data: groceryList, TotalCount: int64(len(groceryList))}
 }
 
 func (service *GroceryListService) GetGroceryById(grocery_id string, tx *sql.Tx) utils.HTTPResponse {
 	grocery_item, err := service.GroceryRepo.GetById(grocery_id, []string{}, tx)
 	if err != nil {
-		// utils.Logger.Fatalf("%v", err)
+		logger.Logger.Errorf("failed to get grocery by ID: %v", err)
 		return utils.HTTPResponse{Msg: err.Error(), Status: 500, Data: nil, TotalCount: 0}
 	}
 	return utils.HTTPResponse{Msg: "grocery item", Status: 200, Data: grocery_item, TotalCount: 1}
 }
 
-func (service *GroceryListService) UpdateGrocery(grocery_id string, payload map[string]interface{}, tx *sql.Tx) utils.HTTPResponse {
-	err := service.GroceryRepo.UpdateGrocery(grocery_id, payload, tx)
+func (service *GroceryListService) UpdateGrocery(grocery_id string, req dto.UpdateGroceryRequest, tx *sql.Tx) utils.HTTPResponse {
+	err := service.GroceryRepo.UpdateGrocery(grocery_id, req, tx)
 	if err != nil {
-		// utils.Logger.Fatalf("%v", err)
+		logger.Logger.Errorf("failed to update grocery: %v", err)
 		return utils.HTTPResponse{Msg: err.Error(), Status: 500, Data: nil, TotalCount: 0}
 	}
-
 	return utils.HTTPResponse{Msg: fmt.Sprintf("Update successful for ID: %s", grocery_id), Status: 200, Data: nil, TotalCount: 1}
+}
+
+func (service *GroceryListService) DeleteGrocery(grocery_id string, tx *sql.Tx) utils.HTTPResponse {
+	err := service.GroceryRepo.DeleteGrocery(grocery_id, tx)
+	if err != nil {
+		logger.Logger.Errorf("failed to delete grocery: %v", err)
+		return utils.HTTPResponse{Msg: err.Error(), Status: 500, Data: nil, TotalCount: 0}
+	}
+	return utils.HTTPResponse{Msg: fmt.Sprintf("Deleted successfully for ID: %s", grocery_id), Status: 200, Data: nil, TotalCount: 0}
 }

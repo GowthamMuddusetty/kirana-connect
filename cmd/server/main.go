@@ -26,7 +26,7 @@ func main() {
 
 	err := database.Connect()
 	if err != nil {
-		logger.Logger.Println("Error while connecting to database")
+		logger.Logger.Error("Error while connecting to database")
 		return
 	}
 
@@ -41,10 +41,9 @@ func main() {
 	groceryHandler := handler.NewGroceryHandler(getService())
 	handler.SetupRoutes(router, groceryHandler)
 
-	// Start the server on port 8080
 	port := config.Config.AppPort
-	logger.Logger.Println("Grocery API Server running on :8080")
+	logger.Logger.Info("Grocery API Server running on :8080")
 	if err := router.Run(":" + port); err != nil {
-		logger.Logger.Fatal("Failed to start server:", err)
+		logger.Logger.Fatalf("Failed to start server: %v", err)
 	}
 }

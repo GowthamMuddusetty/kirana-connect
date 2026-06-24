@@ -1,0 +1,266 @@
+{
+  "info": {
+    "_postman_id": "2f8d8290-7e90-4f75-9c03-0c9f2216f7a4",
+    "name": "Grocery Shop API",
+    "description": "Postman collection for the Grocery Shop REST API.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "groceryId",
+      "value": "3c95ac5b-2493-48d1-9ce4-fdcbb5ac266c",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health Check - Grocery List",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/grocery/list",
+          "host": ["{{baseUrl}}"],
+          "path": ["grocery", "list"]
+        },
+        "description": "Fetch all grocery items. This is useful as a quick API availability check."
+      },
+      "response": []
+    },
+    {
+      "name": "Add Grocery",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"created grocery item\", function () {",
+              "  pm.response.to.have.status(201);",
+              "});",
+              "",
+              "const json = pm.response.json();",
+              "const createdId = json && json._data && (json._data.ID || json._data.id);",
+              "",
+              "if (createdId) {",
+              "  pm.collectionVariables.set(\"groceryId\", createdId);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"item_name\": \"Milk\",\n  \"quantity\": 2,\n  \"category\": \"Dairy\",\n  \"price\": 60\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/grocery/add",
+          "host": ["{{baseUrl}}"],
+          "path": ["grocery", "add"]
+        },
+        "description": "Create a grocery item and store the returned ID in the collection variable `groceryId`."
+      },
+      "response": []
+    },
+    {
+      "name": "Get Grocery List",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"returns grocery list\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/grocery/list",
+          "host": ["{{baseUrl}}"],
+          "path": ["grocery", "list"]
+        },
+        "description": "Fetch all grocery items."
+      },
+      "response": []
+    },
+    {
+      "name": "Get Grocery By ID",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"returns grocery item\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/grocery/{{groceryId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["grocery", "{{groceryId}}"]
+        },
+        "description": "Fetch a grocery item by ID. Run `Add Grocery` first to populate `groceryId`."
+      },
+      "response": []
+    },
+    {
+      "name": "Update Grocery",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"updates grocery item\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"item_name\": \"Curd\",\n  \"quantity\": 3,\n  \"category\": \"Dairy\",\n  \"price\": 45\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/grocery/{{groceryId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["grocery", "{{groceryId}}"]
+        },
+        "description": "Update an existing grocery item. Run `Add Grocery` first to populate `groceryId`."
+      },
+      "response": []
+    },
+    {
+      "name": "Delete Grocery",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"deletes grocery item\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/grocery/{{groceryId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["grocery", "{{groceryId}}"]
+        },
+        "description": "Delete a grocery item by ID. Run `Add Grocery` first to populate `groceryId`."
+      },
+      "response": []
+    },
+    {
+      "name": "Get Grocery By Invalid ID",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"rejects invalid grocery ID\", function () {",
+              "  pm.response.to.have.status(400);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/grocery/not-a-uuid",
+          "host": ["{{baseUrl}}"],
+          "path": ["grocery", "not-a-uuid"]
+        },
+        "description": "Negative test for invalid UUID validation."
+      },
+      "response": []
+    }
+  ]
+}
