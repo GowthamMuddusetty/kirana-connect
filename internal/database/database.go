@@ -4,9 +4,9 @@ import (
 	"database/sql"
 	"fmt"
 	"time"
-	"github.com/GowthamMuddusetty/grocery_shop/pkg/logger"
 
 	"github.com/GowthamMuddusetty/grocery_shop/internal/config"
+	"github.com/GowthamMuddusetty/grocery_shop/pkg/logger"
 	_ "github.com/go-sql-driver/mysql"
 )
 
@@ -26,7 +26,7 @@ func Connect() error {
 	var err error
 	client, err = sql.Open("mysql", dsn)
 	if err != nil {
-		logger.Logger.Printf("Error opening database: %v", err)
+		logger.Logger.Errorf("Error opening database: %v", err)
 		return err
 	}
 
@@ -35,11 +35,11 @@ func Connect() error {
 	client.SetConnMaxLifetime(time.Hour)
 
 	if err := client.Ping(); err != nil {
-		logger.Logger.Printf("Error connecting to database: %v", err)
+		logger.Logger.Errorf("Error connecting to database: %v", err)
 		return err
 	}
 
-	logger.Logger.Println("Successfully connected to MySQL database")
+	logger.Logger.Info("Successfully connected to MySQL database")
 	return nil
 }
 

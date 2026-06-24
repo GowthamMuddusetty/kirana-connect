@@ -1,12 +1,13 @@
 package gqlserver
 
 import (
-	"github.com/GowthamMuddusetty/grocery_shop/pkg/logger"
-	"github.com/GowthamMuddusetty/grocery_shop/internal/database"
-	"github.com/GowthamMuddusetty/grocery_shop/api/graph"
-	grocerylist "github.com/GowthamMuddusetty/grocery_shop/internal/repo/grocery_list"
 	"net/http"
 	"os"
+
+	"github.com/GowthamMuddusetty/grocery_shop/api/graph"
+	"github.com/GowthamMuddusetty/grocery_shop/internal/database"
+	grocerylist "github.com/GowthamMuddusetty/grocery_shop/internal/repo/grocery_list"
+	"github.com/GowthamMuddusetty/grocery_shop/pkg/logger"
 
 	"github.com/99designs/gqlgen/graphql/handler"
 	"github.com/99designs/gqlgen/graphql/handler/extension"
@@ -44,6 +45,6 @@ func StartServer() {
 	http.Handle("/", playground.Handler("GraphQL playground", "/query"))
 	http.Handle("/query", srv)
 
-	logger.Logger.Printf("connect to http://localhost:%s/ for GraphQL playground", port)
+	logger.Logger.Infof("connect to http://localhost:%s/ for GraphQL playground", port)
 	logger.Logger.Fatal(http.ListenAndServe(":"+port, nil))
 }

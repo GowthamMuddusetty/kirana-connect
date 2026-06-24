@@ -1,14 +1,20 @@
 package logger
 
 import (
-	"log"
-	"runtime"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
 )
 
-var Logger = log.New(log.Writer(), "", log.LstdFlags|log.Lshortfile)
+var Logger *zap.SugaredLogger
 
-// LogWithFileInfo prints a message with the file and line number.
-func LogWithFileInfo(message string) {
-	_, file, line, _ := runtime.Caller(1)
-	Logger.Printf("[%s:%d] %s\n", file, line, message)
+func init() {
+	cfg := zap.NewProductionConfig()
+	cfg.EncoderConfig.EncodeTime = zapcore.ISO8601TimeEncoder
+
+	l, err := cfg.Build()
+	if err != nil {
+		panic("failed to initialize logger: " + err.Error())
+	}
+
+	Logger = l.Sugar()
 }

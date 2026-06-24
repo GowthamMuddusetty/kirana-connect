@@ -1,9 +1,9 @@
 package config
 
 import (
-	"log"
 	"os"
 
+	"github.com/GowthamMuddusetty/grocery_shop/pkg/logger"
 	"github.com/joho/godotenv"
 )
 
@@ -35,7 +35,7 @@ func LoadConfig() AppConfig {
 		DBName:     getEnv("DB_NAME", "grocery"),
 	}
 
-	log.Println("Config loaded")
+	logger.Logger.Info("Config loaded")
 	return Config
 }
 

@@ -2,13 +2,12 @@ package infra
 
 import (
 	"database/sql"
-	"fmt"
-	"github.com/gin-gonic/gin"
 	"runtime/debug"
 
-	"github.com/GowthamMuddusetty/grocery_shop/pkg/logger"
-		"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
 	"github.com/GowthamMuddusetty/grocery_shop/internal/database"
+	"github.com/GowthamMuddusetty/grocery_shop/pkg/logger"
+	"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
+	"github.com/gin-gonic/gin"
 )
 
 // BeginTransaction starts a new SQL transaction scoped to the request context.
@@ -32,9 +31,8 @@ func HandleTransaction(actualStatus, expectedStatus int, tx *sql.Tx) {
 // Recover handles panics, logs stack trace, and ensures rollback.
 func Recover(ctx *gin.Context, tx *sql.Tx) {
 	if r := recover(); r != nil {
-		fmt.Println("Recovered from panic:", r)
-
-		logger.Logger.Println("Stack Trace:\n", string(debug.Stack()))
+		logger.Logger.Errorf("Recovered from panic: %v", r)
+		logger.Logger.Errorf("Stack Trace:\n%s", string(debug.Stack()))
 
 		// Always rollback when a panic occurs
 		_ = tx.Rollback()
