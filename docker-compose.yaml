@@ -13,5 +13,18 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
 
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: grocery-app
+    restart: always
+    depends_on:
+      - mysql
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+
 volumes:
   mysql_data:
