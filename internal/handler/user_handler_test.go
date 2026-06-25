@@ -1,0 +1,164 @@
+package handler
+
+import (
+	"bytes"
+	"database/sql"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/GowthamMuddusetty/grocery_shop/internal/database"
+	"github.com/GowthamMuddusetty/grocery_shop/internal/dto"
+	"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+)
+
+type MockUserService struct {
+	mock.Mock
+}
+
+func (m *MockUserService) CreateUser(p dto.CreateUserRequest, tx *sql.Tx) utils.HTTPResponse {
+	args := m.Called(p, tx)
+	return args.Get(0).(utils.HTTPResponse)
+}
+func (m *MockUserService) GetAllUsers(tx *sql.Tx) utils.HTTPResponse {
+	args := m.Called(tx)
+	return args.Get(0).(utils.HTTPResponse)
+}
+func (m *MockUserService) GetUserById(id string, tx *sql.Tx) utils.HTTPResponse {
+	args := m.Called(id, tx)
+	return args.Get(0).(utils.HTTPResponse)
+}
+func (m *MockUserService) UpdateUser(id string, p dto.UpdateUserRequest, tx *sql.Tx) utils.HTTPResponse {
+	args := m.Called(id, p, tx)
+	return args.Get(0).(utils.HTTPResponse)
+}
+func (m *MockUserService) DeleteUser(id string, tx *sql.Tx) utils.HTTPResponse {
+	args := m.Called(id, tx)
+	return args.Get(0).(utils.HTTPResponse)
+}
+
+func TestUserHandler(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	validID := uuid.New().String()
+	updatedName := "Updated"
+
+	tests := []struct {
+		name           string
+		method         string
+		url            string
+		payload        interface{}
+		setupMock      func(m *MockUserService, md sqlmock.Sqlmock)
+		expectedStatus int
+		expectedBody   string
+	}{
+		{
+			name:   "Create User - Success",
+			method: "POST",
+			url:    "/user/add",
+			payload: dto.CreateUserRequest{
+				Name: "John", Email: "john@example.com", Phone: "1234567890", Password: "password123",
+			},
+			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
+				md.ExpectBegin()
+				md.ExpectCommit()
+				m.On("CreateUser", mock.Anything, mock.Anything).Return(utils.HTTPResponse{Status: 201, Msg: "success"})
+			},
+			expectedStatus: 201,
+			expectedBody:   "success",
+		},
+		{
+			name:    "Create User - Validation Error",
+			method:  "POST",
+			url:     "/user/add",
+			payload: dto.CreateUserRequest{Name: "John"}, // Missing required fields
+			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
+				md.ExpectBegin()
+				md.ExpectRollback()
+			},
+			expectedStatus: 400,
+			expectedBody:   "required",
+		},
+		{
+			name:   "Get User By ID - Success",
+			method: "GET",
+			url:    "/user/" + validID,
+			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
+				md.ExpectBegin()
+				m.On("GetUserById", validID, mock.Anything).Return(utils.HTTPResponse{Status: 200, Msg: "found"})
+			},
+			expectedStatus: 200,
+			expectedBody:   "found",
+		},
+		{
+			name:   "Get User By ID - Invalid UUID",
+			method: "GET",
+			url:    "/user/invalid-uuid",
+			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
+				md.ExpectBegin()
+				md.ExpectRollback()
+			},
+			expectedStatus: 400,
+			expectedBody:   "invalid user ID",
+		},
+		{
+			name:    "Update User - Success",
+			method:  "PATCH",
+			url:     "/user/" + validID,
+			payload: dto.UpdateUserRequest{Name: &updatedName},
+			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
+				md.ExpectBegin()
+				md.ExpectCommit()
+				m.On("UpdateUser", validID, mock.Anything, mock.Anything).Return(utils.HTTPResponse{Status: 200, Msg: "updated"})
+			},
+			expectedStatus: 200,
+			expectedBody:   "updated",
+		},
+		{
+			name:   "Delete User - Success",
+			method: "DELETE",
+			url:    "/user/" + validID,
+			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
+				md.ExpectBegin()
+				md.ExpectCommit()
+				m.On("DeleteUser", validID, mock.Anything).Return(utils.HTTPResponse{Status: 200, Msg: "deleted"})
+			},
+			expectedStatus: 200,
+			expectedBody:   "deleted",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			db, mockDB, _ := sqlmock.New()
+			database.SetClient(db)
+			defer func() { _ = db.Close() }()
+
+			ms := new(MockUserService)
+			tt.setupMock(ms, mockDB)
+
+			h := &UserHandler{service: ms}
+			r := gin.Default()
+			r.POST("/user/add", h.CreateUser)
+			r.GET("/user/:id", h.GetUserByID)
+			r.PATCH("/user/:id", h.UpdateUser)
+			r.DELETE("/user/:id", h.DeleteUser)
+
+			var body []byte
+			if tt.payload != nil {
+				body, _ = json.Marshal(tt.payload)
+			}
+			req, _ := http.NewRequest(tt.method, tt.url, bytes.NewBuffer(body))
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+
+			assert.Equal(t, tt.expectedStatus, w.Code)
+			assert.Contains(t, w.Body.String(), tt.expectedBody)
+		})
+	}
+}

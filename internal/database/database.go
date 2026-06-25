@@ -46,3 +46,7 @@ func Connect() error {
 func GetClient() *sql.DB {
 	return client
 }
+
+func SetClient(db *sql.DB) {
+	client = db
+}

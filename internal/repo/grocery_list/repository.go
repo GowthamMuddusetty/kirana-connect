@@ -56,7 +56,11 @@ func (repo *GroceryRepository) GetAll(tableName string, db_fields []string, tx *
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch records: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			logger.Logger.Errorf("failed to close rows: %v", err)
+		}
+	}()
 
 	var groceryItems []models.GroceryItem
 
@@ -95,7 +99,11 @@ func (repo *GroceryRepository) GetById(groceryId string, db_fields []string, tx 
 	if err != nil {
 		return models.GroceryItem{}, fmt.Errorf("failed to fetch records: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			logger.Logger.Errorf("failed to close rows: %v", err)
+		}
+	}()
 
 	var groceryItem models.GroceryItem
 
