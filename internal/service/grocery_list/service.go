@@ -14,8 +14,8 @@ type GroceryListService struct {
 	GroceryRepo grocerylist.RepositoryInterface
 }
 
-func (service *GroceryListService) AddGrocery(groceryItem dto.CreateGroceryRequest, tx *sql.Tx) utils.HTTPResponse {
-	newItem, err := service.GroceryRepo.Insert(groceryItem, utils.GROCERY, tx)
+func (service *GroceryListService) AddGrocery(groceryItem dto.CreateGroceryRequest, userID string, tx *sql.Tx) utils.HTTPResponse {
+	newItem, err := service.GroceryRepo.Insert(groceryItem, utils.GROCERY, userID, tx)
 	if err != nil {
 		logger.Logger.Errorf("failed to add grocery: %v", err)
 		return utils.HTTPResponse{Msg: err.Error(), Status: 500, Data: nil, TotalCount: 0}

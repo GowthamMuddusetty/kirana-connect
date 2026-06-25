@@ -1,0 +1,16 @@
+package user
+
+import (
+	"database/sql"
+
+	"github.com/GowthamMuddusetty/grocery_shop/internal/dto"
+	"github.com/GowthamMuddusetty/grocery_shop/internal/models"
+)
+
+type RepositoryInterface interface {
+	Insert(payload dto.CreateUserRequest, tx *sql.Tx) (models.User, error)
+	GetAll(tx *sql.Tx) ([]models.User, error)
+	GetById(userID string, tx *sql.Tx) (models.User, error)
+	UpdateUser(userID string, payload dto.UpdateUserRequest, tx *sql.Tx) error
+	DeleteUser(userID string, tx *sql.Tx) error
+}

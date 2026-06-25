@@ -24,13 +24,19 @@ func (h *GroceryHandler) AddGrocery(c *gin.Context) {
 	tx := infra.BeginTransaction(c)
 	defer infra.Recover(c, tx)
 
+	userID := c.Query("user_id")
+	if _, err := uuid.Parse(userID); err != nil {
+		c.JSON(400, utils.HTTPResponse{Msg: "missing or invalid user_id query parameter", Status: 400})
+		return
+	}
+
 	var req dto.CreateGroceryRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(400, utils.HTTPResponse{Msg: err.Error(), Status: 400})
 		return
 	}
 
-	resp := h.service.AddGrocery(req, tx)
+	resp := h.service.AddGrocery(req, userID, tx)
 	infra.HandleTransaction(resp.Status, 201, tx)
 
 	c.JSON(resp.Status, resp)

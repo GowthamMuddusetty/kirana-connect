@@ -18,17 +18,21 @@ type GroceryRepository struct {
 	DB *sql.DB
 }
 
-func (repo *GroceryRepository) Insert(grocery_item dto.CreateGroceryRequest, tableName string, tx *sql.Tx) (models.GroceryItem, error) {
-
+func (repo *GroceryRepository) Insert(grocery_item dto.CreateGroceryRequest, tableName string, userID string, tx *sql.Tx) (models.GroceryItem, error) {
 	newUUID := uuid.New().String()
-	loc, _ := time.LoadLocation("Asia/Kolkata")
+	loc, err := time.LoadLocation("Asia/Kolkata")
+	if err != nil {
+		loc = time.UTC
+	}
 	currentTime := time.Now().In(loc)
-
 	formattedTime := currentTime.Format("2006-01-02 15:04:05")
 
-	query := fmt.Sprintf("INSERT INTO %s (id, item_name, quantity, category, added_date, price) VALUES (UUID_TO_BIN(?), ?, ?, ?, ?, ?)", tableName)
+	query := fmt.Sprintf(
+		"INSERT INTO %s (id, item_name, quantity, category, added_date, price, user_id) VALUES (UUID_TO_BIN(?), ?, ?, ?, ?, ?, UUID_TO_BIN(?))",
+		tableName,
+	)
 
-	_, err := tx.Exec(query, newUUID, grocery_item.ItemName, grocery_item.Quantity, grocery_item.Category, formattedTime, grocery_item.Price)
+	_, err = tx.Exec(query, newUUID, grocery_item.ItemName, grocery_item.Quantity, grocery_item.Category, formattedTime, grocery_item.Price, userID)
 	if err != nil {
 		return models.GroceryItem{}, fmt.Errorf("failed to insert record: %w", err)
 	}
@@ -40,6 +44,7 @@ func (repo *GroceryRepository) Insert(grocery_item dto.CreateGroceryRequest, tab
 		Category:  grocery_item.Category,
 		AddedDate: currentTime,
 		Price:     grocery_item.Price,
+		UserID:    userID,
 	}, nil
 }
 
@@ -57,7 +62,7 @@ func (repo *GroceryRepository) GetAll(tableName string, db_fields []string, tx *
 
 	for rows.Next() {
 		var item models.GroceryItem
-		var idBytes []byte
+		var idBytes, userIDBytes []byte
 		var addedDate time.Time
 
 		err := rows.Scan(
@@ -67,17 +72,18 @@ func (repo *GroceryRepository) GetAll(tableName string, db_fields []string, tx *
 			&item.Category,
 			&addedDate,
 			&item.Price,
-			&item.UserID,
+			&userIDBytes,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan row: %w", err)
 		}
 
 		item.ID = utils.ConvertBinaryToUUID(idBytes)
+		item.UserID = utils.ConvertBinaryToUUID(userIDBytes)
 		item.AddedDate = addedDate
-
 		groceryItems = append(groceryItems, item)
 	}
+
 	return groceryItems, nil
 }
 
@@ -94,7 +100,7 @@ func (repo *GroceryRepository) GetById(groceryId string, db_fields []string, tx 
 	var groceryItem models.GroceryItem
 
 	for rows.Next() {
-		var idBytes []byte
+		var idBytes, userIDBytes []byte
 		var addedDate time.Time
 
 		err := rows.Scan(
@@ -104,20 +110,21 @@ func (repo *GroceryRepository) GetById(groceryId string, db_fields []string, tx 
 			&groceryItem.Category,
 			&addedDate,
 			&groceryItem.Price,
-			&groceryItem.UserID,
+			&userIDBytes,
 		)
 		if err != nil {
 			return models.GroceryItem{}, fmt.Errorf("failed to scan row: %w", err)
 		}
 
 		groceryItem.ID = utils.ConvertBinaryToUUID(idBytes)
+		groceryItem.UserID = utils.ConvertBinaryToUUID(userIDBytes)
 		groceryItem.AddedDate = addedDate
 	}
+
 	return groceryItem, nil
 }
 
 func (repo *GroceryRepository) UpdateGrocery(groceryId string, payload dto.UpdateGroceryRequest, tx *sql.Tx) error {
-
 	setClause := []string{}
 	values := []any{}
 
@@ -136,10 +143,6 @@ func (repo *GroceryRepository) UpdateGrocery(groceryId string, payload dto.Updat
 	if payload.Price != nil {
 		setClause = append(setClause, "price = ?")
 		values = append(values, *payload.Price)
-	}
-	if payload.UserID != nil {
-		setClause = append(setClause, "user_id = ?")
-		values = append(values, *payload.UserID)
 	}
 
 	if len(setClause) == 0 {

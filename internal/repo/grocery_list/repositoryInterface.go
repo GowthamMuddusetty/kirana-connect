@@ -8,7 +8,7 @@ import (
 )
 
 type RepositoryInterface interface {
-	Insert(grocery_item dto.CreateGroceryRequest, tableName string, tx *sql.Tx) (models.GroceryItem, error)
+	Insert(grocery_item dto.CreateGroceryRequest, tableName string, userID string, tx *sql.Tx) (models.GroceryItem, error)
 	// BulkInsert(payloads []map[string]interface{},tableName string) error
 	GetAll(tableName string, db_fields []string, tx *sql.Tx) ([]models.GroceryItem, error)
 	GetById(groceryId string, db_fields []string, tx *sql.Tx) (models.GroceryItem, error)

@@ -17,6 +17,7 @@ type NewGrocery struct {
 	ItemName string `json:"item_name"`
 	Quantity int32  `json:"quantity"`
 	Category string `json:"category"`
+	UserID   string `json:"user_id"`
 }
 
 type Query struct {
