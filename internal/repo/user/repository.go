@@ -58,7 +58,7 @@ func (repo *UserRepository) GetAll(tx *sql.Tx) ([]models.User, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch users: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var users []models.User
 

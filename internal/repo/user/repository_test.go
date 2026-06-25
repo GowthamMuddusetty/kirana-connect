@@ -14,7 +14,7 @@ import (
 
 func TestUserRepository_Insert(t *testing.T) {
 	db, mock, _ := sqlmock.New()
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	repo := &UserRepository{DB: db}
 
 	payload := dto.CreateUserRequest{
@@ -30,7 +30,7 @@ func TestUserRepository_Insert(t *testing.T) {
 
 		tx, _ := db.Begin()
 		_, err := repo.Insert(payload, tx)
-		tx.Commit()
+		_ = tx.Commit()
 
 		assert.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -44,7 +44,7 @@ func TestUserRepository_Insert(t *testing.T) {
 
 		tx, _ := db.Begin()
 		_, err := repo.Insert(payload, tx)
-		tx.Rollback()
+		_ = tx.Rollback()
 
 		assert.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -53,7 +53,7 @@ func TestUserRepository_Insert(t *testing.T) {
 
 func TestUserRepository_GetById(t *testing.T) {
 	db, mock, _ := sqlmock.New()
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	repo := &UserRepository{DB: db}
 	userID := "uuid-123"
 
@@ -77,7 +77,7 @@ func TestUserRepository_GetById(t *testing.T) {
 
 func TestUserRepository_DeleteUser(t *testing.T) {
 	db, mock, _ := sqlmock.New()
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	repo := &UserRepository{DB: db}
 	userID := "uuid-123"
 
@@ -90,7 +90,7 @@ func TestUserRepository_DeleteUser(t *testing.T) {
 
 		tx, _ := db.Begin()
 		err := repo.DeleteUser(userID, tx)
-		tx.Commit()
+		_ = tx.Commit()
 
 		assert.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())

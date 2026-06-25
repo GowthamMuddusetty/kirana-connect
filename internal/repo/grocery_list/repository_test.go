@@ -14,7 +14,7 @@ import (
 
 func TestGroceryRepository_Insert(t *testing.T) {
 	db, mock, _ := sqlmock.New()
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	repo := &GroceryRepository{DB: db}
 
 	payload := dto.CreateGroceryRequest{
@@ -31,7 +31,7 @@ func TestGroceryRepository_Insert(t *testing.T) {
 
 		tx, _ := db.Begin()
 		item, err := repo.Insert(payload, utils.GROCERY, userID, tx)
-		tx.Commit()
+		_ = tx.Commit()
 
 		assert.NoError(t, err)
 		assert.Equal(t, payload.ItemName, item.ItemName)
@@ -47,7 +47,7 @@ func TestGroceryRepository_Insert(t *testing.T) {
 
 		tx, _ := db.Begin()
 		_, err := repo.Insert(payload, utils.GROCERY, userID, tx)
-		tx.Rollback()
+		_ = tx.Rollback()
 
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "failed to insert record")
@@ -56,7 +56,7 @@ func TestGroceryRepository_Insert(t *testing.T) {
 
 func TestGroceryRepository_GetById(t *testing.T) {
 	db, mock, _ := sqlmock.New()
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	repo := &GroceryRepository{DB: db}
 	groceryID := "grocery-uuid"
 	userID := "user-uuid"
@@ -82,7 +82,7 @@ func TestGroceryRepository_GetById(t *testing.T) {
 
 func TestGroceryRepository_UpdateGrocery(t *testing.T) {
 	db, mock, _ := sqlmock.New()
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	repo := &GroceryRepository{DB: db}
 	groceryID := "grocery-uuid"
 	newPrice := 70
@@ -97,7 +97,7 @@ func TestGroceryRepository_UpdateGrocery(t *testing.T) {
 
 		tx, _ := db.Begin()
 		err := repo.UpdateGrocery(groceryID, payload, tx)
-		tx.Commit()
+		_ = tx.Commit()
 
 		assert.NoError(t, err)
 	})
@@ -111,7 +111,7 @@ func TestGroceryRepository_UpdateGrocery(t *testing.T) {
 
 		tx, _ := db.Begin()
 		err := repo.UpdateGrocery(groceryID, payload, tx)
-		tx.Rollback()
+		_ = tx.Rollback()
 
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "no grocery item updated")
@@ -120,7 +120,7 @@ func TestGroceryRepository_UpdateGrocery(t *testing.T) {
 
 func TestGroceryRepository_DeleteGrocery(t *testing.T) {
 	db, mock, _ := sqlmock.New()
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	repo := &GroceryRepository{DB: db}
 	groceryID := "grocery-uuid"
 
@@ -133,7 +133,7 @@ func TestGroceryRepository_DeleteGrocery(t *testing.T) {
 
 		tx, _ := db.Begin()
 		err := repo.DeleteGrocery(groceryID, tx)
-		tx.Commit()
+		_ = tx.Commit()
 
 		assert.NoError(t, err)
 	})
@@ -147,7 +147,7 @@ func TestGroceryRepository_DeleteGrocery(t *testing.T) {
 
 		tx, _ := db.Begin()
 		err := repo.DeleteGrocery(groceryID, tx)
-		tx.Rollback()
+		_ = tx.Rollback()
 
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "no grocery item found")
