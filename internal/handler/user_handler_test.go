@@ -107,9 +107,9 @@ func TestUserHandler(t *testing.T) {
 			expectedBody:   "invalid user ID",
 		},
 		{
-			name:   "Update User - Success",
-			method: "PATCH",
-			url:    "/user/" + validID,
+			name:    "Update User - Success",
+			method:  "PATCH",
+			url:     "/user/" + validID,
 			payload: dto.UpdateUserRequest{Name: &updatedName},
 			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
 				md.ExpectBegin()
@@ -137,7 +137,7 @@ func TestUserHandler(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			db, mockDB, _ := sqlmock.New()
 			database.SetClient(db)
-			defer db.Close()
+			defer func() { _ = db.Close() }()
 
 			ms := new(MockUserService)
 			tt.setupMock(ms, mockDB)
@@ -162,4 +162,3 @@ func TestUserHandler(t *testing.T) {
 		})
 	}
 }
-

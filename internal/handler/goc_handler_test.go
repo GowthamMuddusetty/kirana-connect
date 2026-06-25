@@ -125,7 +125,7 @@ func TestGroceryHandler(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			db, mockDB, _ := sqlmock.New()
 			database.SetClient(db)
-			defer db.Close()
+			defer func() { _ = db.Close() }()
 
 			ms := new(MockGroceryService)
 			tt.setupMock(ms, mockDB)
