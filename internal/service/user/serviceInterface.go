@@ -1,0 +1,16 @@
+package service
+
+import (
+	"database/sql"
+
+	"github.com/GowthamMuddusetty/grocery_shop/internal/dto"
+	"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
+)
+
+type UserServiceInterface interface {
+	CreateUser(payload dto.CreateUserRequest, tx *sql.Tx) utils.HTTPResponse
+	GetAllUsers(tx *sql.Tx) utils.HTTPResponse
+	GetUserById(userID string, tx *sql.Tx) utils.HTTPResponse
+	UpdateUser(userID string, payload dto.UpdateUserRequest, tx *sql.Tx) utils.HTTPResponse
+	DeleteUser(userID string, tx *sql.Tx) utils.HTTPResponse
+}

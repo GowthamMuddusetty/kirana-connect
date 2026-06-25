@@ -11,14 +11,21 @@ import (
 
 	"github.com/GowthamMuddusetty/grocery_shop/internal/handler"
 	grocerylist "github.com/GowthamMuddusetty/grocery_shop/internal/repo/grocery_list"
+	userrepo "github.com/GowthamMuddusetty/grocery_shop/internal/repo/user"
 	grocery_service "github.com/GowthamMuddusetty/grocery_shop/internal/service/grocery_list"
+	user_service "github.com/GowthamMuddusetty/grocery_shop/internal/service/user"
 
 	"github.com/gin-gonic/gin"
 )
 
-func getService() *grocery_service.GroceryListService {
+func getGroceryService() *grocery_service.GroceryListService {
 	groceryRepo := &grocerylist.GroceryRepository{DB: database.GetClient()}
 	return &grocery_service.GroceryListService{GroceryRepo: groceryRepo}
+}
+
+func getUserService() *user_service.UserService {
+	uRepo := &userrepo.UserRepository{DB: database.GetClient()}
+	return &user_service.UserService{UserRepo: uRepo}
 }
 
 func main() {
@@ -32,14 +39,14 @@ func main() {
 
 	migrations.RunMigrations()
 
-	// Start gql server in a separate goroutine
 	// go gqlserver.StartServer()
 
 	router := gin.Default()
 	cors.ApplyCORS(router)
 
-	groceryHandler := handler.NewGroceryHandler(getService())
-	handler.SetupRoutes(router, groceryHandler)
+	groceryHandler := handler.NewGroceryHandler(getGroceryService())
+	userHandler := handler.NewUserHandler(getUserService())
+	handler.SetupRoutes(router, groceryHandler, userHandler)
 
 	port := config.Config.AppPort
 	logger.Logger.Info("Grocery API Server running on :8080")

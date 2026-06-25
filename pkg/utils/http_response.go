@@ -7,7 +7,8 @@ type HTTPResponse struct {
 	TotalCount int64       `json:"_totalcount"`
 }
 
-// Constant table names (if needed elsewhere)
+// Table name constants
 const (
 	GROCERY = "grocery_list"
+	USERS   = "users"
 )

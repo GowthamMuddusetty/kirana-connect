@@ -12,5 +12,4 @@ type UpdateGroceryRequest struct {
 	Quantity *int    `json:"quantity,omitempty"`
 	Category *string `json:"category,omitempty"`
 	Price    *int    `json:"price,omitempty"`
-	UserID   *string `json:"user_id,omitempty"`
 }

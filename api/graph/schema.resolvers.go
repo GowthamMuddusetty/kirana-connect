@@ -28,7 +28,8 @@ func (r *mutationResolver) AddGrocery(ctx context.Context, input model.NewGrocer
 		Quantity: int(input.Quantity),
 		Category: input.Category,
 	}
-	insertedRecord, err := r.GroceryRepo.Insert(groceryItem, utils.GROCERY, tx)
+
+	insertedRecord, err := r.GroceryRepo.Insert(groceryItem, utils.GROCERY, input.UserID, tx)
 	if err != nil {
 		_ = tx.Rollback()
 		logger.Logger.Errorf("failed to insert grocery: %v", err)
@@ -45,7 +46,7 @@ func (r *mutationResolver) AddGrocery(ctx context.Context, input model.NewGrocer
 	return &model.Grocery{
 		ID:        insertedRecord.ID,
 		ItemName:  insertedRecord.ItemName,
-		Quantity:  int32(insertedRecord.Quantity), // Convert int to int32
+		Quantity:  int32(insertedRecord.Quantity),
 		Category:  insertedRecord.Category,
 		AddedDate: insertedRecord.AddedDate.Format("2006-01-02T15:04:05Z"),
 	}, nil
@@ -91,7 +92,6 @@ func (r *queryResolver) GroceryByID(ctx context.Context, id string) (*model.Groc
 		return nil, fmt.Errorf("failed to fetch grocery item: %w", err)
 	}
 
-	// Initialize the struct properly
 	groceryItemGql := &model.Grocery{
 		ID:        groceryItemTypes.ID,
 		ItemName:  groceryItemTypes.ItemName,
@@ -100,7 +100,6 @@ func (r *queryResolver) GroceryByID(ctx context.Context, id string) (*model.Groc
 		AddedDate: groceryItemTypes.AddedDate.String(),
 	}
 
-	// Commit the transaction if everything is successful
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("failed to commit transaction: %w", err)
 	}
