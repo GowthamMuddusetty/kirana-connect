@@ -1,0 +1,151 @@
+package handler
+
+import (
+	"bytes"
+	"database/sql"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/GowthamMuddusetty/grocery_shop/internal/database"
+	"github.com/GowthamMuddusetty/grocery_shop/internal/dto"
+	"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+)
+
+// Helper function to create a string pointer
+func stringPtr(s string) *string {
+	return &s
+}
+
+type MockGroceryService struct {
+	mock.Mock
+}
+
+func (m *MockGroceryService) AddGrocery(item dto.CreateGroceryRequest, userID string, tx *sql.Tx) utils.HTTPResponse {
+	args := m.Called(item, userID, tx)
+	return args.Get(0).(utils.HTTPResponse)
+}
+func (m *MockGroceryService) GetGroceryList(tx *sql.Tx) utils.HTTPResponse {
+	args := m.Called(tx)
+	return args.Get(0).(utils.HTTPResponse)
+}
+func (m *MockGroceryService) GetGroceryById(id string, tx *sql.Tx) utils.HTTPResponse {
+	args := m.Called(id, tx)
+	return args.Get(0).(utils.HTTPResponse)
+}
+func (m *MockGroceryService) UpdateGrocery(id string, req dto.UpdateGroceryRequest, tx *sql.Tx) utils.HTTPResponse {
+	args := m.Called(id, req, tx)
+	return args.Get(0).(utils.HTTPResponse)
+}
+func (m *MockGroceryService) DeleteGrocery(id string, tx *sql.Tx) utils.HTTPResponse {
+	args := m.Called(id, tx)
+	return args.Get(0).(utils.HTTPResponse)
+}
+
+func TestGroceryHandler(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	validUserID := uuid.New().String()
+	validItemID := uuid.New().String()
+
+	tests := []struct {
+		name           string
+		method         string
+		url            string
+		payload        interface{}
+		setupMock      func(m *MockGroceryService, md sqlmock.Sqlmock)
+		expectedStatus int
+		expectedBody   string
+	}{
+		{
+			name:    "Add Grocery - Success",
+			method:  "POST",
+			url:     "/grocery/add?user_id=" + validUserID,
+			payload: dto.CreateGroceryRequest{ItemName: "Apple", Quantity: 5, Category: "Fruit", Price: 10},
+			setupMock: func(m *MockGroceryService, md sqlmock.Sqlmock) {
+				md.ExpectBegin()
+				md.ExpectCommit()
+				m.On("AddGrocery", mock.Anything, validUserID, mock.Anything).Return(utils.HTTPResponse{Status: 201, Msg: "created"})
+			},
+			expectedStatus: 201,
+			expectedBody:   "created",
+		},
+		{
+			name:           "Add Grocery - Invalid UserID Query",
+			method:         "POST",
+			url:            "/grocery/add?user_id=invalid",
+			setupMock:      func(m *MockGroceryService, md sqlmock.Sqlmock) { md.ExpectBegin(); md.ExpectRollback() },
+			expectedStatus: 400,
+			expectedBody:   "invalid user_id",
+		},
+		{
+			name:   "Get Grocery By ID - Success",
+			method: "GET",
+			url:    "/grocery/" + validItemID,
+			setupMock: func(m *MockGroceryService, md sqlmock.Sqlmock) {
+				md.ExpectBegin()
+				m.On("GetGroceryById", validItemID, mock.Anything).Return(utils.HTTPResponse{Status: 200, Msg: "found"})
+			},
+			expectedStatus: 200,
+			expectedBody:   "found",
+		},
+		{
+			name:    "Update Grocery - Success",
+			method:  "PATCH",
+			url:     "/grocery/" + validItemID,
+			payload: dto.UpdateGroceryRequest{ItemName: stringPtr("Orange")},
+			setupMock: func(m *MockGroceryService, md sqlmock.Sqlmock) {
+				md.ExpectBegin()
+				md.ExpectCommit()
+				m.On("UpdateGrocery", validItemID, mock.Anything, mock.Anything).Return(utils.HTTPResponse{Status: 200, Msg: "updated"})
+			},
+			expectedStatus: 200,
+			expectedBody:   "updated",
+		},
+		{
+			name:   "Delete Grocery - Service Failure",
+			method: "DELETE",
+			url:    "/grocery/" + validItemID,
+			setupMock: func(m *MockGroceryService, md sqlmock.Sqlmock) {
+				md.ExpectBegin()
+				md.ExpectRollback()
+				m.On("DeleteGrocery", validItemID, mock.Anything).Return(utils.HTTPResponse{Status: 500, Msg: "failed to delete"})
+			},
+			expectedStatus: 500,
+			expectedBody:   "failed to delete",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			db, mockDB, _ := sqlmock.New()
+			database.SetClient(db)
+			defer db.Close()
+
+			ms := new(MockGroceryService)
+			tt.setupMock(ms, mockDB)
+			h := &GroceryHandler{service: ms}
+			r := gin.Default()
+			r.POST("/grocery/add", h.AddGrocery)
+			r.GET("/grocery/:id", h.GetGroceryByID)
+			r.PATCH("/grocery/:id", h.UpdateGrocery)
+			r.DELETE("/grocery/:id", h.DeleteGrocery)
+
+			var body []byte
+			if tt.payload != nil {
+				body, _ = json.Marshal(tt.payload)
+			}
+			req, _ := http.NewRequest(tt.method, tt.url, bytes.NewBuffer(body))
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+
+			assert.Equal(t, tt.expectedStatus, w.Code)
+			assert.Contains(t, w.Body.String(), tt.expectedBody)
+		})
+	}
+}

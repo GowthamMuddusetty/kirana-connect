@@ -1,0 +1,98 @@
+package user
+
+import (
+	"fmt"
+	"regexp"
+	"testing"
+	"time"
+
+	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/GowthamMuddusetty/grocery_shop/internal/dto"
+	"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
+	"github.com/stretchr/testify/assert"
+)
+
+func TestUserRepository_Insert(t *testing.T) {
+	db, mock, _ := sqlmock.New()
+	defer db.Close()
+	repo := &UserRepository{DB: db}
+
+	payload := dto.CreateUserRequest{
+		Name: "Chintu", Email: "c@test.com", Phone: "123", Password: "password123",
+	}
+
+	t.Run("Success", func(t *testing.T) {
+		mock.ExpectBegin()
+		mock.ExpectExec(regexp.QuoteMeta(fmt.Sprintf("INSERT INTO %s", utils.USERS))).
+			WithArgs(sqlmock.AnyArg(), payload.Name, payload.Email, payload.Phone, sqlmock.AnyArg()).
+			WillReturnResult(sqlmock.NewResult(1, 1))
+		mock.ExpectCommit()
+
+		tx, _ := db.Begin()
+		_, err := repo.Insert(payload, tx)
+		tx.Commit()
+
+		assert.NoError(t, err)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("Failure - DB Error", func(t *testing.T) {
+		mock.ExpectBegin()
+		mock.ExpectExec(regexp.QuoteMeta(fmt.Sprintf("INSERT INTO %s", utils.USERS))).
+			WillReturnError(fmt.Errorf("query error"))
+		mock.ExpectRollback()
+
+		tx, _ := db.Begin()
+		_, err := repo.Insert(payload, tx)
+		tx.Rollback()
+
+		assert.Error(t, err)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+}
+
+func TestUserRepository_GetById(t *testing.T) {
+	db, mock, _ := sqlmock.New()
+	defer db.Close()
+	repo := &UserRepository{DB: db}
+	userID := "uuid-123"
+
+	t.Run("Success", func(t *testing.T) {
+		rows := sqlmock.NewRows([]string{"id", "name", "email", "phone", "created_at", "updated_at"}).
+			AddRow(userID, "Chintu", "c@test.com", "123", time.Now(), time.Now())
+
+		mock.ExpectBegin()
+		mock.ExpectQuery(regexp.QuoteMeta(fmt.Sprintf("SELECT BIN_TO_UUID(id), name, email, phone, created_at, updated_at FROM %s", utils.USERS))).
+			WithArgs(userID).
+			WillReturnRows(rows)
+
+		tx, _ := db.Begin()
+		user, err := repo.GetById(userID, tx)
+
+		assert.NoError(t, err)
+		assert.Equal(t, userID, user.ID)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+}
+
+func TestUserRepository_DeleteUser(t *testing.T) {
+	db, mock, _ := sqlmock.New()
+	defer db.Close()
+	repo := &UserRepository{DB: db}
+	userID := "uuid-123"
+
+	t.Run("Success", func(t *testing.T) {
+		mock.ExpectBegin()
+		mock.ExpectExec(regexp.QuoteMeta(fmt.Sprintf("DELETE FROM %s", utils.USERS))).
+			WithArgs(userID).
+			WillReturnResult(sqlmock.NewResult(0, 1))
+		mock.ExpectCommit()
+
+		tx, _ := db.Begin()
+		err := repo.DeleteUser(userID, tx)
+		tx.Commit()
+
+		assert.NoError(t, err)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+}
