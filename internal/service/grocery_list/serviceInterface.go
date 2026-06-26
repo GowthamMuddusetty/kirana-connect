@@ -10,7 +10,7 @@ import (
 type GroceryServiceInterface interface {
 	AddGrocery(groceryItem dto.CreateGroceryRequest, userID string, tx *sql.Tx) utils.HTTPResponse
 	GetGroceryList(tx *sql.Tx) utils.HTTPResponse
-	GetGroceryById(groceryID string, tx *sql.Tx) utils.HTTPResponse
-	UpdateGrocery(groceryID string, payload dto.UpdateGroceryRequest, tx *sql.Tx) utils.HTTPResponse
-	DeleteGrocery(groceryID string, tx *sql.Tx) utils.HTTPResponse
+	GetGroceryById(groceryID string, userID string, tx *sql.Tx) utils.HTTPResponse
+	UpdateGrocery(groceryID string, userID string, payload dto.UpdateGroceryRequest, tx *sql.Tx) utils.HTTPResponse
+	DeleteGrocery(groceryID string, userID string, tx *sql.Tx) utils.HTTPResponse
 }

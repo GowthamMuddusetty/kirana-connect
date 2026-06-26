@@ -32,29 +32,92 @@ func (service *GroceryListService) GetGroceryList(tx *sql.Tx) utils.HTTPResponse
 	return utils.HTTPResponse{Msg: "grocery list", Status: 200, Data: groceryList, TotalCount: int64(len(groceryList))}
 }
 
-func (service *GroceryListService) GetGroceryById(grocery_id string, tx *sql.Tx) utils.HTTPResponse {
-	grocery_item, err := service.GroceryRepo.GetById(grocery_id, []string{}, tx)
+func (service *GroceryListService) GetGroceryById(groceryID string, userID string, tx *sql.Tx) utils.HTTPResponse {
+	groceryItem, err := service.GroceryRepo.GetById(groceryID, userID, []string{}, tx)
 	if err != nil {
 		logger.Logger.Errorf("failed to get grocery by ID: %v", err)
-		return utils.HTTPResponse{Msg: err.Error(), Status: 500, Data: nil, TotalCount: 0}
+
+		if err.Error() == "grocery item not found" {
+			return utils.HTTPResponse{
+				Msg:        err.Error(),
+				Status:     404,
+				Data:       nil,
+				TotalCount: 0,
+			}
+		}
+
+		return utils.HTTPResponse{
+			Msg:        err.Error(),
+			Status:     500,
+			Data:       nil,
+			TotalCount: 0,
+		}
 	}
-	return utils.HTTPResponse{Msg: "grocery item", Status: 200, Data: grocery_item, TotalCount: 1}
+
+	return utils.HTTPResponse{
+		Msg:        "grocery item",
+		Status:     200,
+		Data:       groceryItem,
+		TotalCount: 1,
+	}
 }
 
-func (service *GroceryListService) UpdateGrocery(grocery_id string, req dto.UpdateGroceryRequest, tx *sql.Tx) utils.HTTPResponse {
-	err := service.GroceryRepo.UpdateGrocery(grocery_id, req, tx)
+func (service *GroceryListService) UpdateGrocery(groceryID string, userID string, req dto.UpdateGroceryRequest, tx *sql.Tx) utils.HTTPResponse {
+	err := service.GroceryRepo.UpdateGrocery(groceryID, userID, req, tx)
 	if err != nil {
 		logger.Logger.Errorf("failed to update grocery: %v", err)
-		return utils.HTTPResponse{Msg: err.Error(), Status: 500, Data: nil, TotalCount: 0}
+
+		if err.Error() == "grocery item not found" {
+			return utils.HTTPResponse{
+				Msg:        err.Error(),
+				Status:     404,
+				Data:       nil,
+				TotalCount: 0,
+			}
+		}
+
+		return utils.HTTPResponse{
+			Msg:        err.Error(),
+			Status:     500,
+			Data:       nil,
+			TotalCount: 0,
+		}
 	}
-	return utils.HTTPResponse{Msg: fmt.Sprintf("Update successful for ID: %s", grocery_id), Status: 200, Data: nil, TotalCount: 1}
+
+	return utils.HTTPResponse{
+		Msg:        fmt.Sprintf("Update successful for ID: %s", groceryID),
+		Status:     200,
+		Data:       nil,
+		TotalCount: 1,
+	}
 }
 
-func (service *GroceryListService) DeleteGrocery(grocery_id string, tx *sql.Tx) utils.HTTPResponse {
-	err := service.GroceryRepo.DeleteGrocery(grocery_id, tx)
+func (service *GroceryListService) DeleteGrocery(groceryID string, userID string, tx *sql.Tx) utils.HTTPResponse {
+	err := service.GroceryRepo.DeleteGrocery(groceryID, userID, tx)
 	if err != nil {
 		logger.Logger.Errorf("failed to delete grocery: %v", err)
-		return utils.HTTPResponse{Msg: err.Error(), Status: 500, Data: nil, TotalCount: 0}
+
+		if err.Error() == "grocery item not found" {
+			return utils.HTTPResponse{
+				Msg:        err.Error(),
+				Status:     404,
+				Data:       nil,
+				TotalCount: 0,
+			}
+		}
+
+		return utils.HTTPResponse{
+			Msg:        err.Error(),
+			Status:     500,
+			Data:       nil,
+			TotalCount: 0,
+		}
 	}
-	return utils.HTTPResponse{Msg: fmt.Sprintf("Deleted successfully for ID: %s", grocery_id), Status: 200, Data: nil, TotalCount: 0}
+
+	return utils.HTTPResponse{
+		Msg:        fmt.Sprintf("Deleted successfully for ID: %s", groceryID),
+		Status:     200,
+		Data:       nil,
+		TotalCount: 0,
+	}
 }

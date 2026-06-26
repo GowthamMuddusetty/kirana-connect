@@ -91,11 +91,15 @@ func (repo *GroceryRepository) GetAll(tableName string, db_fields []string, tx *
 	return groceryItems, nil
 }
 
-func (repo *GroceryRepository) GetById(groceryId string, db_fields []string, tx *sql.Tx) (models.GroceryItem, error) {
-	query := fmt.Sprintf("SELECT %v FROM %s WHERE id = UUID_TO_BIN(?)", utils.ConstructDBColumns(db_fields), utils.GROCERY)
+func (repo *GroceryRepository) GetById(groceryId string, userID string, dbFields []string, tx *sql.Tx) (models.GroceryItem, error) {
+	query := fmt.Sprintf(
+		"SELECT %v FROM %s WHERE id = UUID_TO_BIN(?) AND user_id = UUID_TO_BIN(?)",
+		utils.ConstructDBColumns(dbFields),
+		utils.GROCERY,
+	)
 	logger.Logger.Debug(query)
 
-	rows, err := tx.Query(query, groceryId)
+	rows, err := tx.Query(query, groceryId, userID)
 	if err != nil {
 		return models.GroceryItem{}, fmt.Errorf("failed to fetch records: %w", err)
 	}
@@ -107,32 +111,34 @@ func (repo *GroceryRepository) GetById(groceryId string, db_fields []string, tx 
 
 	var groceryItem models.GroceryItem
 
-	for rows.Next() {
-		var idBytes, userIDBytes []byte
-		var addedDate time.Time
-
-		err := rows.Scan(
-			&idBytes,
-			&groceryItem.ItemName,
-			&groceryItem.Quantity,
-			&groceryItem.Category,
-			&addedDate,
-			&groceryItem.Price,
-			&userIDBytes,
-		)
-		if err != nil {
-			return models.GroceryItem{}, fmt.Errorf("failed to scan row: %w", err)
-		}
-
-		groceryItem.ID = utils.ConvertBinaryToUUID(idBytes)
-		groceryItem.UserID = utils.ConvertBinaryToUUID(userIDBytes)
-		groceryItem.AddedDate = addedDate
+	if !rows.Next() {
+		return models.GroceryItem{}, fmt.Errorf("grocery item not found")
 	}
+
+	var idBytes, userIDBytes []byte
+	var addedDate time.Time
+
+	err = rows.Scan(
+		&idBytes,
+		&groceryItem.ItemName,
+		&groceryItem.Quantity,
+		&groceryItem.Category,
+		&addedDate,
+		&groceryItem.Price,
+		&userIDBytes,
+	)
+	if err != nil {
+		return models.GroceryItem{}, fmt.Errorf("failed to scan row: %w", err)
+	}
+
+	groceryItem.ID = utils.ConvertBinaryToUUID(idBytes)
+	groceryItem.UserID = utils.ConvertBinaryToUUID(userIDBytes)
+	groceryItem.AddedDate = addedDate
 
 	return groceryItem, nil
 }
 
-func (repo *GroceryRepository) UpdateGrocery(groceryId string, payload dto.UpdateGroceryRequest, tx *sql.Tx) error {
+func (repo *GroceryRepository) UpdateGrocery(groceryId string, userID string, payload dto.UpdateGroceryRequest, tx *sql.Tx) error {
 	setClause := []string{}
 	values := []any{}
 
@@ -157,9 +163,13 @@ func (repo *GroceryRepository) UpdateGrocery(groceryId string, payload dto.Updat
 		return fmt.Errorf("no valid fields to update")
 	}
 
-	values = append(values, groceryId)
+	values = append(values, groceryId, userID)
 
-	query := fmt.Sprintf("UPDATE %s SET %s WHERE id = UUID_TO_BIN(?)", utils.GROCERY, strings.Join(setClause, ", "))
+	query := fmt.Sprintf(
+		"UPDATE %s SET %s WHERE id = UUID_TO_BIN(?) AND user_id = UUID_TO_BIN(?)",
+		utils.GROCERY,
+		strings.Join(setClause, ", "),
+	)
 	logger.Logger.Debug(query)
 
 	res, err := tx.Exec(query, values...)
@@ -173,17 +183,20 @@ func (repo *GroceryRepository) UpdateGrocery(groceryId string, payload dto.Updat
 	}
 
 	if rows != 1 {
-		return fmt.Errorf("no grocery item updated for id: %s", groceryId)
+		return fmt.Errorf("grocery item not found")
 	}
 
 	return nil
 }
 
-func (repo *GroceryRepository) DeleteGrocery(groceryId string, tx *sql.Tx) error {
-	query := fmt.Sprintf("DELETE FROM %s WHERE id = UUID_TO_BIN(?)", utils.GROCERY)
+func (repo *GroceryRepository) DeleteGrocery(groceryId string, userID string, tx *sql.Tx) error {
+	query := fmt.Sprintf(
+		"DELETE FROM %s WHERE id = UUID_TO_BIN(?) AND user_id = UUID_TO_BIN(?)",
+		utils.GROCERY,
+	)
 	logger.Logger.Debug(query)
 
-	res, err := tx.Exec(query, groceryId)
+	res, err := tx.Exec(query, groceryId, userID)
 	if err != nil {
 		return fmt.Errorf("failed to delete grocery item: %w", err)
 	}
@@ -194,7 +207,7 @@ func (repo *GroceryRepository) DeleteGrocery(groceryId string, tx *sql.Tx) error
 	}
 
 	if rows != 1 {
-		return fmt.Errorf("no grocery item found for id: %s", groceryId)
+		return fmt.Errorf("grocery item not found")
 	}
 
 	return nil

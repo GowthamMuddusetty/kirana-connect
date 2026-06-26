@@ -27,18 +27,18 @@ func (m *MockGroceryRepository) GetAll(tableName string, fields []string, tx *sq
 	return args.Get(0).([]models.GroceryItem), args.Error(1)
 }
 
-func (m *MockGroceryRepository) GetById(id string, fields []string, tx *sql.Tx) (models.GroceryItem, error) {
-	args := m.Called(id, fields, tx)
+func (m *MockGroceryRepository) GetById(id string, userID string, fields []string, tx *sql.Tx) (models.GroceryItem, error) {
+	args := m.Called(id, userID, fields, tx)
 	return args.Get(0).(models.GroceryItem), args.Error(1)
 }
 
-func (m *MockGroceryRepository) UpdateGrocery(id string, req dto.UpdateGroceryRequest, tx *sql.Tx) error {
-	args := m.Called(id, req, tx)
+func (m *MockGroceryRepository) UpdateGrocery(id string, userID string, req dto.UpdateGroceryRequest, tx *sql.Tx) error {
+	args := m.Called(id, userID, req, tx)
 	return args.Error(0)
 }
 
-func (m *MockGroceryRepository) DeleteGrocery(id string, tx *sql.Tx) error {
-	args := m.Called(id, tx)
+func (m *MockGroceryRepository) DeleteGrocery(id string, userID string, tx *sql.Tx) error {
+	args := m.Called(id, userID, tx)
 	return args.Error(0)
 }
 
@@ -64,14 +64,21 @@ func TestGetGroceryById_Success(t *testing.T) {
 	service := &GroceryListService{GroceryRepo: mockRepo}
 
 	id := "grocery-uuid"
-	item := models.GroceryItem{ID: id, ItemName: "Milk"}
+	userID := "user-uuid"
+	item := models.GroceryItem{
+		ID:       id,
+		ItemName: "Milk",
+		UserID:   userID,
+	}
 
-	mockRepo.On("GetById", id, []string{}, mock.Anything).Return(item, nil)
+	mockRepo.On("GetById", id, userID, []string{}, mock.Anything).
+		Return(item, nil)
 
-	resp := service.GetGroceryById(id, nil)
+	resp := service.GetGroceryById(id, userID, nil)
 
 	assert.Equal(t, 200, resp.Status)
 	assert.Equal(t, item, resp.Data)
+	mockRepo.AssertExpectations(t)
 }
 
 func TestDeleteGrocery_Failure(t *testing.T) {
@@ -79,10 +86,14 @@ func TestDeleteGrocery_Failure(t *testing.T) {
 	service := &GroceryListService{GroceryRepo: mockRepo}
 
 	id := "grocery-uuid"
-	mockRepo.On("DeleteGrocery", id, mock.Anything).Return(fmt.Errorf("delete failed"))
+	userID := "user-uuid"
 
-	resp := service.DeleteGrocery(id, nil)
+	mockRepo.On("DeleteGrocery", id, userID, mock.Anything).
+		Return(fmt.Errorf("delete failed"))
+
+	resp := service.DeleteGrocery(id, userID, nil)
 
 	assert.Equal(t, 500, resp.Status)
 	assert.Contains(t, resp.Msg, "delete failed")
+	mockRepo.AssertExpectations(t)
 }
