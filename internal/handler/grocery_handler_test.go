@@ -31,20 +31,24 @@ func (m *MockGroceryService) AddGrocery(item dto.CreateGroceryRequest, userID st
 	args := m.Called(item, userID, tx)
 	return args.Get(0).(utils.HTTPResponse)
 }
+
 func (m *MockGroceryService) GetGroceryList(tx *sql.Tx) utils.HTTPResponse {
 	args := m.Called(tx)
 	return args.Get(0).(utils.HTTPResponse)
 }
-func (m *MockGroceryService) GetGroceryById(id string, tx *sql.Tx) utils.HTTPResponse {
-	args := m.Called(id, tx)
+
+func (m *MockGroceryService) GetGroceryById(id string, userID string, tx *sql.Tx) utils.HTTPResponse {
+	args := m.Called(id, userID, tx)
 	return args.Get(0).(utils.HTTPResponse)
 }
-func (m *MockGroceryService) UpdateGrocery(id string, req dto.UpdateGroceryRequest, tx *sql.Tx) utils.HTTPResponse {
-	args := m.Called(id, req, tx)
+
+func (m *MockGroceryService) UpdateGrocery(id string, userID string, req dto.UpdateGroceryRequest, tx *sql.Tx) utils.HTTPResponse {
+	args := m.Called(id, userID, req, tx)
 	return args.Get(0).(utils.HTTPResponse)
 }
-func (m *MockGroceryService) DeleteGrocery(id string, tx *sql.Tx) utils.HTTPResponse {
-	args := m.Called(id, tx)
+
+func (m *MockGroceryService) DeleteGrocery(id string, userID string, tx *sql.Tx) utils.HTTPResponse {
+	args := m.Called(id, userID, tx)
 	return args.Get(0).(utils.HTTPResponse)
 }
 
@@ -81,7 +85,7 @@ func TestGroceryHandler(t *testing.T) {
 			url:    "/grocery/" + validItemID,
 			setupMock: func(m *MockGroceryService, md sqlmock.Sqlmock) {
 				md.ExpectBegin()
-				m.On("GetGroceryById", validItemID, mock.Anything).Return(utils.HTTPResponse{Status: 200, Msg: "found"})
+				m.On("GetGroceryById", validItemID, validUserID, mock.Anything).Return(utils.HTTPResponse{Status: 200, Msg: "found"})
 			},
 			expectedStatus: 200,
 			expectedBody:   "found",
@@ -94,7 +98,7 @@ func TestGroceryHandler(t *testing.T) {
 			setupMock: func(m *MockGroceryService, md sqlmock.Sqlmock) {
 				md.ExpectBegin()
 				md.ExpectCommit()
-				m.On("UpdateGrocery", validItemID, mock.Anything, mock.Anything).Return(utils.HTTPResponse{Status: 200, Msg: "updated"})
+				m.On("UpdateGrocery", validItemID, validUserID, mock.Anything, mock.Anything).Return(utils.HTTPResponse{Status: 200, Msg: "updated"})
 			},
 			expectedStatus: 200,
 			expectedBody:   "updated",
@@ -106,7 +110,7 @@ func TestGroceryHandler(t *testing.T) {
 			setupMock: func(m *MockGroceryService, md sqlmock.Sqlmock) {
 				md.ExpectBegin()
 				md.ExpectRollback()
-				m.On("DeleteGrocery", validItemID, mock.Anything).Return(utils.HTTPResponse{Status: 500, Msg: "failed to delete"})
+				m.On("DeleteGrocery", validItemID, validUserID, mock.Anything).Return(utils.HTTPResponse{Status: 500, Msg: "failed to delete"})
 			},
 			expectedStatus: 500,
 			expectedBody:   "failed to delete",

@@ -87,7 +87,7 @@ func (r *queryResolver) GroceryByID(ctx context.Context, id string) (*model.Groc
 	if err != nil {
 		return nil, fmt.Errorf("failed to start transaction: %w", err)
 	}
-	groceryItemTypes, err := r.GroceryRepo.GetById(id, []string{}, tx)
+	groceryItemTypes, err := r.GroceryRepo.GetById(id, "", []string{}, tx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch grocery item: %w", err)
 	}
