@@ -6,12 +6,51 @@ import (
 
 	"github.com/GowthamMuddusetty/grocery_shop/internal/dto"
 	userrepo "github.com/GowthamMuddusetty/grocery_shop/internal/repo/user"
+	"github.com/GowthamMuddusetty/grocery_shop/pkg/jwt"
 	"github.com/GowthamMuddusetty/grocery_shop/pkg/logger"
 	"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
+	"golang.org/x/crypto/bcrypt"
 )
 
 type UserService struct {
 	UserRepo userrepo.RepositoryInterface
+}
+
+func (s *UserService) Login(payload dto.LoginRequest, tx *sql.Tx) utils.HTTPResponse {
+	user, err := s.UserRepo.GetByEmail(payload.Email, tx)
+	if err != nil {
+		logger.Logger.Errorf("failed to get user: %v", err)
+		return utils.HTTPResponse{
+			Status: 401,
+			Msg:    "invalid email or password",
+		}
+	}
+
+	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(payload.Password)); err != nil {
+		logger.Logger.Errorf("invalid password for user: %s", payload.Email)
+		return utils.HTTPResponse{
+			Status: 401,
+			Msg:    "invalid email or password",
+		}
+	}
+
+	token, err := jwt.GenerateToken(user.ID, user.Email)
+	if err != nil {
+		logger.Logger.Errorf("failed to generate token: %v", err)
+		return utils.HTTPResponse{
+			Status: 500,
+			Msg:    "failed to generate token",
+		}
+	}
+
+	return utils.HTTPResponse{
+		Status: 200,
+		Msg:    "login successful",
+		Data: dto.LoginResponse{
+			Token: token,
+		},
+		TotalCount: 1,
+	}
 }
 
 func (s *UserService) CreateUser(payload dto.CreateUserRequest, tx *sql.Tx) utils.HTTPResponse {

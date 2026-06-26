@@ -65,7 +65,7 @@ func TestGroceryHandler(t *testing.T) {
 		{
 			name:    "Add Grocery - Success",
 			method:  "POST",
-			url:     "/grocery/add?user_id=" + validUserID,
+			url:     "/grocery/add",
 			payload: dto.CreateGroceryRequest{ItemName: "Apple", Quantity: 5, Category: "Fruit", Price: 10},
 			setupMock: func(m *MockGroceryService, md sqlmock.Sqlmock) {
 				md.ExpectBegin()
@@ -74,14 +74,6 @@ func TestGroceryHandler(t *testing.T) {
 			},
 			expectedStatus: 201,
 			expectedBody:   "created",
-		},
-		{
-			name:           "Add Grocery - Invalid UserID Query",
-			method:         "POST",
-			url:            "/grocery/add?user_id=invalid",
-			setupMock:      func(m *MockGroceryService, md sqlmock.Sqlmock) { md.ExpectBegin(); md.ExpectRollback() },
-			expectedStatus: 400,
-			expectedBody:   "invalid user_id",
 		},
 		{
 			name:   "Get Grocery By ID - Success",
@@ -131,10 +123,15 @@ func TestGroceryHandler(t *testing.T) {
 			tt.setupMock(ms, mockDB)
 			h := &GroceryHandler{service: ms}
 			r := gin.Default()
-			r.POST("/grocery/add", h.AddGrocery)
-			r.GET("/grocery/:id", h.GetGroceryByID)
-			r.PATCH("/grocery/:id", h.UpdateGrocery)
-			r.DELETE("/grocery/:id", h.DeleteGrocery)
+
+			g := r.Group("/grocery")
+			g.Use(mockAuthMiddleware(validUserID))
+			{
+				g.POST("/add", h.AddGrocery)
+				g.GET("/:id", h.GetGroceryByID)
+				g.PATCH("/:id", h.UpdateGrocery)
+				g.DELETE("/:id", h.DeleteGrocery)
+			}
 
 			var body []byte
 			if tt.payload != nil {

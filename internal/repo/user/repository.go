@@ -8,7 +8,6 @@ import (
 
 	"github.com/GowthamMuddusetty/grocery_shop/internal/dto"
 	"github.com/GowthamMuddusetty/grocery_shop/internal/models"
-	"github.com/GowthamMuddusetty/grocery_shop/pkg/logger"
 	"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
@@ -30,7 +29,6 @@ func (repo *UserRepository) Insert(payload dto.CreateUserRequest, tx *sql.Tx) (m
 		"INSERT INTO %s (id, name, email, phone, password_hash) VALUES (UUID_TO_BIN(?), ?, ?, ?, ?)",
 		utils.USERS,
 	)
-	logger.Logger.Debug(query)
 
 	_, err = tx.Exec(query, newUUID, payload.Name, payload.Email, payload.Phone, string(hashedPassword))
 	if err != nil {
@@ -52,7 +50,6 @@ func (repo *UserRepository) GetAll(tx *sql.Tx) ([]models.User, error) {
 		"SELECT BIN_TO_UUID(id), name, email, phone, created_at, updated_at FROM %s",
 		utils.USERS,
 	)
-	logger.Logger.Debug(query)
 
 	rows, err := tx.Query(query)
 	if err != nil {
@@ -79,7 +76,6 @@ func (repo *UserRepository) GetById(userID string, tx *sql.Tx) (models.User, err
 		"SELECT BIN_TO_UUID(id), name, email, phone, created_at, updated_at FROM %s WHERE id = UUID_TO_BIN(?)",
 		utils.USERS,
 	)
-	logger.Logger.Debug(query)
 
 	var u models.User
 	err := tx.QueryRow(query, userID).Scan(&u.ID, &u.Name, &u.Email, &u.Phone, &u.CreatedAt, &u.UpdatedAt)
@@ -91,6 +87,44 @@ func (repo *UserRepository) GetById(userID string, tx *sql.Tx) (models.User, err
 	}
 
 	return u, nil
+}
+
+func (repo *UserRepository) GetByEmail(email string, tx *sql.Tx) (models.User, error) {
+	query := fmt.Sprintf(
+		`SELECT
+			BIN_TO_UUID(id),
+			name,
+			email,
+			phone,
+			password_hash,
+			created_at,
+			updated_at
+		FROM %s
+		WHERE email = ?`,
+		utils.USERS,
+	)
+
+	var user models.User
+
+	err := tx.QueryRow(query, email).Scan(
+		&user.ID,
+		&user.Name,
+		&user.Email,
+		&user.Phone,
+		&user.PasswordHash,
+		&user.CreatedAt,
+		&user.UpdatedAt,
+	)
+
+	if err == sql.ErrNoRows {
+		return models.User{}, fmt.Errorf("user not found")
+	}
+
+	if err != nil {
+		return models.User{}, fmt.Errorf("failed to fetch user: %w", err)
+	}
+
+	return user, nil
 }
 
 func (repo *UserRepository) UpdateUser(userID string, payload dto.UpdateUserRequest, tx *sql.Tx) error {
@@ -121,7 +155,6 @@ func (repo *UserRepository) UpdateUser(userID string, payload dto.UpdateUserRequ
 		utils.USERS,
 		strings.Join(setClause, ", "),
 	)
-	logger.Logger.Debug(query)
 
 	res, err := tx.Exec(query, values...)
 	if err != nil {
@@ -142,7 +175,6 @@ func (repo *UserRepository) UpdateUser(userID string, payload dto.UpdateUserRequ
 
 func (repo *UserRepository) DeleteUser(userID string, tx *sql.Tx) error {
 	query := fmt.Sprintf("DELETE FROM %s WHERE id = UUID_TO_BIN(?)", utils.USERS)
-	logger.Logger.Debug(query)
 
 	res, err := tx.Exec(query, userID)
 	if err != nil {
