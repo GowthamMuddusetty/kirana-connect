@@ -4,7 +4,6 @@ import (
 	"github.com/GowthamMuddusetty/grocery_shop/internal/dto"
 	"github.com/GowthamMuddusetty/grocery_shop/internal/infra"
 	grocery_service "github.com/GowthamMuddusetty/grocery_shop/internal/service/grocery_list"
-	"github.com/GowthamMuddusetty/grocery_shop/pkg/logger"
 	"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -19,16 +18,19 @@ func NewGroceryHandler(service grocery_service.GroceryServiceInterface) *Grocery
 }
 
 func (h *GroceryHandler) AddGrocery(c *gin.Context) {
-	logger.Logger.Info("Request: AddGrocery")
-
 	tx := infra.BeginTransaction(c)
 	defer infra.Recover(c, tx)
 
-	userID := c.Query("user_id")
-	if _, err := uuid.Parse(userID); err != nil {
-		c.JSON(400, utils.HTTPResponse{Msg: "missing or invalid user_id query parameter", Status: 400})
+	userID, exists := c.Get("user_id")
+	if !exists {
+		c.JSON(401, utils.HTTPResponse{
+			Status: 401,
+			Msg:    "unauthorized",
+		})
 		return
 	}
+
+	userIDStr := userID.(string)
 
 	var req dto.CreateGroceryRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -36,15 +38,13 @@ func (h *GroceryHandler) AddGrocery(c *gin.Context) {
 		return
 	}
 
-	resp := h.service.AddGrocery(req, userID, tx)
+	resp := h.service.AddGrocery(req, userIDStr, tx)
 	infra.HandleTransaction(resp.Status, 201, tx)
 
 	c.JSON(resp.Status, resp)
 }
 
 func (h *GroceryHandler) GetGroceryList(c *gin.Context) {
-	logger.Logger.Info("Request: GetGroceryList")
-
 	tx := infra.BeginTransaction(c)
 	defer infra.Recover(c, tx)
 
@@ -55,8 +55,6 @@ func (h *GroceryHandler) GetGroceryList(c *gin.Context) {
 }
 
 func (h *GroceryHandler) GetGroceryByID(c *gin.Context) {
-	logger.Logger.Info("Request: GetGroceryByID")
-
 	tx := infra.BeginTransaction(c)
 	defer infra.Recover(c, tx)
 
@@ -72,8 +70,6 @@ func (h *GroceryHandler) GetGroceryByID(c *gin.Context) {
 }
 
 func (h *GroceryHandler) UpdateGrocery(c *gin.Context) {
-	logger.Logger.Info("Request: UpdateGrocery")
-
 	tx := infra.BeginTransaction(c)
 	defer infra.Recover(c, tx)
 
@@ -101,8 +97,6 @@ func (h *GroceryHandler) UpdateGrocery(c *gin.Context) {
 }
 
 func (h *GroceryHandler) DeleteGrocery(c *gin.Context) {
-	logger.Logger.Info("Request: DeleteGrocery")
-
 	tx := infra.BeginTransaction(c)
 	defer infra.Recover(c, tx)
 

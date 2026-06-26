@@ -8,13 +8,14 @@ import (
 )
 
 type AppConfig struct {
-	AppPort string
-
+	AppPort    string
 	DBUser     string
 	DBPassword string
 	DBHost     string
 	DBPort     string
 	DBName     string
+	JWTSecret  string
+	JWTExpiry  string
 }
 
 var Config AppConfig
@@ -26,13 +27,14 @@ func LoadConfig() AppConfig {
 	_ = godotenv.Load()
 
 	Config = AppConfig{
-		AppPort: getEnv("APP_PORT", "8080"),
-
+		AppPort:    getEnv("APP_PORT", "8080"),
 		DBUser:     getEnv("DB_USER", "root"),
 		DBPassword: getEnv("DB_PASSWORD", "root"),
 		DBHost:     getEnv("DB_HOST", "127.0.0.1"),
 		DBPort:     getEnv("DB_PORT", "3306"),
 		DBName:     getEnv("DB_NAME", "grocery"),
+		JWTSecret:  getEnv("JWT_SECRET", "your-secret-key"),
+		JWTExpiry:  getEnv("JWT_EXPIRY", "24h"),
 	}
 
 	logger.Logger.Info("Config loaded")

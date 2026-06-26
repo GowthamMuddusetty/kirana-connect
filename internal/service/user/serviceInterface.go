@@ -8,6 +8,7 @@ import (
 )
 
 type UserServiceInterface interface {
+	Login(payload dto.LoginRequest, tx *sql.Tx) utils.HTTPResponse
 	CreateUser(payload dto.CreateUserRequest, tx *sql.Tx) utils.HTTPResponse
 	GetAllUsers(tx *sql.Tx) utils.HTTPResponse
 	GetUserById(userID string, tx *sql.Tx) utils.HTTPResponse

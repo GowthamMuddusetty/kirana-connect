@@ -6,79 +6,333 @@
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "baseUrl", "value": "http://localhost:8080", "type": "string" },
-    { "key": "groceryId", "value": "", "type": "string" },
-    { "key": "userId", "value": "", "type": "string" }
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "groceryId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "userId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    }
   ],
   "item": [
     {
       "name": "User",
       "item": [
         {
-          "name": "Create User",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"created user\", function () { pm.response.to.have.status(201); });", "const json = pm.response.json();", "const id = json && json._data && (json._data.ID || json._data.id);", "if (id) { pm.collectionVariables.set(\"userId\", id); }"] } }],
+          "name": "Register",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"created user\", function () { pm.response.to.have.status(201); });",
+                  "const json = pm.response.json();",
+                  "const id = json && json._data && (json._data.ID || json._data.id);",
+                  "if (id) { pm.collectionVariables.set(\"userId\", id); }"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Accept", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"name\": \"John Doe\",\n  \"email\": \"john@example.com\",\n  \"phone\": \"9876543210\",\n  \"password\": \"password123\"\n}", "options": { "raw": { "language": "json" } } },
-            "url": { "raw": "{{baseUrl}}/user/add", "host": ["{{baseUrl}}"], "path": ["user", "add"] },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"John Doe\",\n  \"email\": \"john@example.com\",\n  \"phone\": \"9876543210\",\n  \"password\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
             "description": "Create a new user. Stores the returned ID in the userId variable."
           },
           "response": []
         },
         {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"login success\", function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "const token = json?.data?.token;",
+                  "if (token) pm.collectionVariables.set(\"token\", token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\":\"john@example.com\",\n  \"password\":\"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
           "name": "Get All Users",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"returns users list\", function () { pm.response.to.have.status(200); });"] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns users list\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "GET",
-            "header": [{ "key": "Accept", "value": "application/json" }],
-            "url": { "raw": "{{baseUrl}}/user/list", "host": ["{{baseUrl}}"], "path": ["user", "list"] },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/list",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "list"
+              ]
+            },
             "description": "Fetch all users."
           },
           "response": []
         },
         {
           "name": "Get User By ID",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"returns user\", function () { pm.response.to.have.status(200); });"] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns user\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "GET",
-            "header": [{ "key": "Accept", "value": "application/json" }],
-            "url": { "raw": "{{baseUrl}}/user/{{userId}}", "host": ["{{baseUrl}}"], "path": ["user", "{{userId}}"] },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "me"
+              ]
+            },
             "description": "Fetch a user by ID. Run Create User first to populate userId."
           },
           "response": []
         },
         {
           "name": "Update User",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"updates user\", function () { pm.response.to.have.status(200); });"] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"updates user\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "PATCH",
-            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Accept", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"name\": \"John Updated\",\n  \"phone\": \"9999999999\"\n}", "options": { "raw": { "language": "json" } } },
-            "url": { "raw": "{{baseUrl}}/user/{{userId}}", "host": ["{{baseUrl}}"], "path": ["user", "{{userId}}"] },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"John Updated\",\n  \"phone\": \"9999999999\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/user/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "me"
+              ]
+            },
             "description": "Partially update a user. Run Create User first to populate userId."
           },
           "response": []
         },
         {
           "name": "Delete User",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"deletes user\", function () { pm.response.to.have.status(200); });"] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"deletes user\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "DELETE",
-            "header": [{ "key": "Accept", "value": "application/json" }],
-            "url": { "raw": "{{baseUrl}}/user/{{userId}}", "host": ["{{baseUrl}}"], "path": ["user", "{{userId}}"] },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "me"
+              ]
+            },
             "description": "Delete a user by ID. Also deletes all linked grocery items via CASCADE."
           },
           "response": []
         },
         {
           "name": "Get User By Invalid ID",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"rejects invalid user ID\", function () { pm.response.to.have.status(400); });"] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"rejects invalid user ID\", function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "GET",
-            "header": [{ "key": "Accept", "value": "application/json" }],
-            "url": { "raw": "{{baseUrl}}/user/not-a-uuid", "host": ["{{baseUrl}}"], "path": ["user", "not-a-uuid"] },
-            "description": "Negative test — verifies UUID validation returns 400."
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/not-a-uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "not-a-uuid"
+              ]
+            },
+            "description": "Negative test \u2014 verifies UUID validation returns 400."
           },
           "response": []
         }
@@ -89,16 +343,54 @@
       "item": [
         {
           "name": "Add Grocery",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"created grocery item\", function () { pm.response.to.have.status(201); });", "const json = pm.response.json();", "const id = json && json._data && (json._data.ID || json._data.id);", "if (id) { pm.collectionVariables.set(\"groceryId\", id); }"] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"created grocery item\", function () { pm.response.to.have.status(201); });",
+                  "const json = pm.response.json();",
+                  "const id = json && json._data && (json._data.ID || json._data.id);",
+                  "if (id) { pm.collectionVariables.set(\"groceryId\", id); }"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Accept", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"item_name\": \"Milk\",\n  \"quantity\": 2,\n  \"category\": \"Dairy\",\n  \"price\": 60\n}", "options": { "raw": { "language": "json" } } },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"item_name\": \"Milk\",\n  \"quantity\": 2,\n  \"category\": \"Dairy\",\n  \"price\": 60\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": {
-              "raw": "{{baseUrl}}/grocery/add?user_id={{userId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["grocery", "add"],
-              "query": [{ "key": "user_id", "value": "{{userId}}" }]
+              "raw": "{{baseUrl}}/grocery/add",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "grocery",
+                "add"
+              ]
             },
             "description": "Create a grocery item. user_id is passed as a query param. Run Create User first to populate userId."
           },
@@ -106,57 +398,209 @@
         },
         {
           "name": "Get Grocery List",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"returns grocery list\", function () { pm.response.to.have.status(200); });"] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns grocery list\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "GET",
-            "header": [{ "key": "Accept", "value": "application/json" }],
-            "url": { "raw": "{{baseUrl}}/grocery/list", "host": ["{{baseUrl}}"], "path": ["grocery", "list"] },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/grocery/list",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "grocery",
+                "list"
+              ]
+            },
             "description": "Fetch all grocery items."
           },
           "response": []
         },
         {
           "name": "Get Grocery By ID",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"returns grocery item\", function () { pm.response.to.have.status(200); });"] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns grocery item\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "GET",
-            "header": [{ "key": "Accept", "value": "application/json" }],
-            "url": { "raw": "{{baseUrl}}/grocery/{{groceryId}}", "host": ["{{baseUrl}}"], "path": ["grocery", "{{groceryId}}"] },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/grocery/{{groceryId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "grocery",
+                "{{groceryId}}"
+              ]
+            },
             "description": "Fetch a grocery item by ID. Run Add Grocery first to populate groceryId."
           },
           "response": []
         },
         {
           "name": "Update Grocery",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"updates grocery item\", function () { pm.response.to.have.status(200); });"] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"updates grocery item\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "PATCH",
-            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Accept", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"item_name\": \"Curd\",\n  \"quantity\": 3,\n  \"category\": \"Dairy\",\n  \"price\": 45\n}", "options": { "raw": { "language": "json" } } },
-            "url": { "raw": "{{baseUrl}}/grocery/{{groceryId}}", "host": ["{{baseUrl}}"], "path": ["grocery", "{{groceryId}}"] },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"item_name\": \"Curd\",\n  \"quantity\": 3,\n  \"category\": \"Dairy\",\n  \"price\": 45\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/grocery/{{groceryId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "grocery",
+                "{{groceryId}}"
+              ]
+            },
             "description": "Partially update a grocery item. Run Add Grocery first to populate groceryId."
           },
           "response": []
         },
         {
           "name": "Delete Grocery",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"deletes grocery item\", function () { pm.response.to.have.status(200); });"] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"deletes grocery item\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "DELETE",
-            "header": [{ "key": "Accept", "value": "application/json" }],
-            "url": { "raw": "{{baseUrl}}/grocery/{{groceryId}}", "host": ["{{baseUrl}}"], "path": ["grocery", "{{groceryId}}"] },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/grocery/{{groceryId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "grocery",
+                "{{groceryId}}"
+              ]
+            },
             "description": "Delete a grocery item by ID."
           },
           "response": []
         },
         {
           "name": "Get Grocery By Invalid ID",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"rejects invalid grocery ID\", function () { pm.response.to.have.status(400); });"] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"rejects invalid grocery ID\", function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "GET",
-            "header": [{ "key": "Accept", "value": "application/json" }],
-            "url": { "raw": "{{baseUrl}}/grocery/not-a-uuid", "host": ["{{baseUrl}}"], "path": ["grocery", "not-a-uuid"] },
-            "description": "Negative test — verifies UUID validation returns 400."
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/grocery/not-a-uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "grocery",
+                "not-a-uuid"
+              ]
+            },
+            "description": "Negative test \u2014 verifies UUID validation returns 400."
           },
           "response": []
         }

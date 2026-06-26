@@ -18,8 +18,20 @@ import (
 	"github.com/stretchr/testify/mock"
 )
 
+func mockAuthMiddleware(userID string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Set("user_id", userID)
+		c.Next()
+	}
+}
+
 type MockUserService struct {
 	mock.Mock
+}
+
+func (m *MockUserService) Login(payload dto.LoginRequest, tx *sql.Tx) utils.HTTPResponse {
+	args := m.Called(payload, tx)
+	return args.Get(0).(utils.HTTPResponse)
 }
 
 func (m *MockUserService) CreateUser(p dto.CreateUserRequest, tx *sql.Tx) utils.HTTPResponse {
@@ -87,7 +99,7 @@ func TestUserHandler(t *testing.T) {
 		{
 			name:   "Get User By ID - Success",
 			method: "GET",
-			url:    "/user/" + validID,
+			url:    "/user/me",
 			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
 				md.ExpectBegin()
 				m.On("GetUserById", validID, mock.Anything).Return(utils.HTTPResponse{Status: 200, Msg: "found"})
@@ -96,20 +108,9 @@ func TestUserHandler(t *testing.T) {
 			expectedBody:   "found",
 		},
 		{
-			name:   "Get User By ID - Invalid UUID",
-			method: "GET",
-			url:    "/user/invalid-uuid",
-			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
-				md.ExpectBegin()
-				md.ExpectRollback()
-			},
-			expectedStatus: 400,
-			expectedBody:   "invalid user ID",
-		},
-		{
 			name:    "Update User - Success",
 			method:  "PATCH",
-			url:     "/user/" + validID,
+			url:     "/user/me",
 			payload: dto.UpdateUserRequest{Name: &updatedName},
 			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
 				md.ExpectBegin()
@@ -122,7 +123,7 @@ func TestUserHandler(t *testing.T) {
 		{
 			name:   "Delete User - Success",
 			method: "DELETE",
-			url:    "/user/" + validID,
+			url:    "/user/me",
 			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
 				md.ExpectBegin()
 				md.ExpectCommit()
@@ -143,11 +144,17 @@ func TestUserHandler(t *testing.T) {
 			tt.setupMock(ms, mockDB)
 
 			h := &UserHandler{service: ms}
+
 			r := gin.Default()
 			r.POST("/user/add", h.CreateUser)
-			r.GET("/user/:id", h.GetUserByID)
-			r.PATCH("/user/:id", h.UpdateUser)
-			r.DELETE("/user/:id", h.DeleteUser)
+
+			user := r.Group("/user")
+			user.Use(mockAuthMiddleware(validID))
+			{
+				user.GET("/me", h.GetUserByID)
+				user.PATCH("/me", h.UpdateUser)
+				user.DELETE("/me", h.DeleteUser)
+			}
 
 			var body []byte
 			if tt.payload != nil {
@@ -159,6 +166,82 @@ func TestUserHandler(t *testing.T) {
 
 			assert.Equal(t, tt.expectedStatus, w.Code)
 			assert.Contains(t, w.Body.String(), tt.expectedBody)
+		})
+	}
+}
+
+func TestLoginHandler(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	tests := []struct {
+		name           string
+		payload        interface{}
+		setupMock      func(m *MockUserService, md sqlmock.Sqlmock)
+		expectedStatus int
+		expectedBody   string
+	}{
+		{
+			name: "Login - Success",
+			payload: dto.LoginRequest{
+				Email:    "john@example.com",
+				Password: "password123",
+			},
+			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
+				md.ExpectBegin()
+				md.ExpectCommit()
+
+				m.On("Login", mock.Anything, mock.Anything).
+					Return(utils.HTTPResponse{
+						Status: 200,
+						Msg:    "login successful",
+						Data: dto.LoginResponse{
+							Token: "dummy-jwt-token",
+						},
+					})
+			},
+			expectedStatus: 200,
+			expectedBody:   "login successful",
+		},
+		{
+			name: "Login - Invalid Request",
+			payload: dto.LoginRequest{
+				Email: "john@example.com",
+			},
+			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
+				md.ExpectBegin()
+				md.ExpectRollback()
+			},
+			expectedStatus: 400,
+			expectedBody:   "required",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			db, mockDB, _ := sqlmock.New()
+			database.SetClient(db)
+			defer func() { _ = db.Close() }()
+
+			ms := new(MockUserService)
+			tt.setupMock(ms, mockDB)
+
+			h := &UserHandler{service: ms}
+
+			r := gin.Default()
+			r.POST("/auth/login", h.Login)
+
+			body, _ := json.Marshal(tt.payload)
+
+			req, _ := http.NewRequest(http.MethodPost, "/auth/login", bytes.NewBuffer(body))
+			req.Header.Set("Content-Type", "application/json")
+
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+
+			assert.Equal(t, tt.expectedStatus, w.Code)
+			assert.Contains(t, w.Body.String(), tt.expectedBody)
+
+			ms.AssertExpectations(t)
 		})
 	}
 }

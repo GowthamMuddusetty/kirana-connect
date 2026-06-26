@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/GowthamMuddusetty/grocery_shop/internal/config"
 	"github.com/GowthamMuddusetty/grocery_shop/internal/dto"
 	"github.com/GowthamMuddusetty/grocery_shop/internal/models"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"golang.org/x/crypto/bcrypt"
 )
 
 // MockUserRepository implements userrepo.RepositoryInterface
@@ -31,6 +33,11 @@ func (m *MockUserRepository) GetById(userID string, tx *sql.Tx) (models.User, er
 	return args.Get(0).(models.User), args.Error(1)
 }
 
+func (m *MockUserRepository) GetByEmail(email string, tx *sql.Tx) (models.User, error) {
+	args := m.Called(email, tx)
+	return args.Get(0).(models.User), args.Error(1)
+}
+
 func (m *MockUserRepository) UpdateUser(userID string, payload dto.UpdateUserRequest, tx *sql.Tx) error {
 	args := m.Called(userID, payload, tx)
 	return args.Error(0)
@@ -39,6 +46,99 @@ func (m *MockUserRepository) UpdateUser(userID string, payload dto.UpdateUserReq
 func (m *MockUserRepository) DeleteUser(userID string, tx *sql.Tx) error {
 	args := m.Called(userID, tx)
 	return args.Error(0)
+}
+
+func TestLogin_Success(t *testing.T) {
+	config.Config.JWTSecret = "test-secret"
+	config.Config.JWTExpiry = "24h"
+
+	mockRepo := new(MockUserRepository)
+	s := &UserService{UserRepo: mockRepo}
+
+	password := "password123"
+	hash, _ := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+
+	user := models.User{
+		ID:           "uuid-123",
+		Email:        "chintu@example.com",
+		PasswordHash: string(hash),
+	}
+
+	payload := dto.LoginRequest{
+		Email:    "chintu@example.com",
+		Password: password,
+	}
+
+	mockRepo.
+		On("GetByEmail", payload.Email, mock.Anything).
+		Return(user, nil)
+
+	resp := s.Login(payload, nil)
+
+	assert.Equal(t, 200, resp.Status)
+	assert.Equal(t, "login successful", resp.Msg)
+
+	loginResp, ok := resp.Data.(dto.LoginResponse)
+	assert.True(t, ok)
+	assert.NotEmpty(t, loginResp.Token)
+
+	mockRepo.AssertExpectations(t)
+}
+
+func TestLogin_InvalidPassword(t *testing.T) {
+	config.Config.JWTSecret = "test-secret"
+	config.Config.JWTExpiry = "24h"
+
+	mockRepo := new(MockUserRepository)
+	s := &UserService{UserRepo: mockRepo}
+
+	hash, _ := bcrypt.GenerateFromPassword([]byte("correct-password"), bcrypt.DefaultCost)
+
+	user := models.User{
+		ID:           "uuid-123",
+		Email:        "chintu@example.com",
+		PasswordHash: string(hash),
+	}
+
+	payload := dto.LoginRequest{
+		Email:    "chintu@example.com",
+		Password: "wrong-password",
+	}
+
+	mockRepo.
+		On("GetByEmail", payload.Email, mock.Anything).
+		Return(user, nil)
+
+	resp := s.Login(payload, nil)
+
+	assert.Equal(t, 401, resp.Status)
+	assert.Equal(t, "invalid email or password", resp.Msg)
+
+	mockRepo.AssertExpectations(t)
+}
+
+func TestLogin_UserNotFound(t *testing.T) {
+	config.Config.JWTSecret = "test-secret"
+	config.Config.JWTExpiry = "24h"
+
+	mockRepo := new(MockUserRepository)
+	s := &UserService{UserRepo: mockRepo}
+
+	payload := dto.LoginRequest{
+		Email:    "chintu@example.com",
+		Password: "password123",
+	}
+
+	mockRepo.
+		On("GetByEmail", payload.Email, mock.Anything).
+		Return(models.User{}, fmt.Errorf("user not found"))
+
+	resp := s.Login(payload, nil)
+
+	assert.Equal(t, 401, resp.Status)
+	assert.Equal(t, "invalid email or password", resp.Msg)
+
+	mockRepo.AssertExpectations(t)
 }
 
 func TestCreateUser_Success(t *testing.T) {
