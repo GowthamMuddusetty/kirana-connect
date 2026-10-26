@@ -1,6 +1,7 @@
 package grocerylist
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"strings"
@@ -48,11 +49,11 @@ func (repo *GroceryRepository) Insert(grocery_item dto.CreateGroceryRequest, tab
 	}, nil
 }
 
-func (repo *GroceryRepository) GetAll(userID string, tableName string, db_fields []string, tx *sql.Tx) ([]models.GroceryItem, error) {
+func (repo *GroceryRepository) GetAll(ctx context.Context, userID string, tableName string, db_fields []string) ([]models.GroceryItem, error) {
 	query := fmt.Sprintf("SELECT %v FROM %s WHERE user_id = UUID_TO_BIN(?)", utils.ConstructDBColumns(db_fields), tableName)
 	logger.Logger.Debug(query)
 
-	rows, err := tx.Query(query, userID)
+	rows, err := repo.DB.QueryContext(ctx, query, userID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch records: %w", err)
 	}
@@ -88,10 +89,14 @@ func (repo *GroceryRepository) GetAll(userID string, tableName string, db_fields
 		groceryItems = append(groceryItems, item)
 	}
 
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to fetch records: %w", err)
+	}
+
 	return groceryItems, nil
 }
 
-func (repo *GroceryRepository) GetById(groceryId string, userID string, dbFields []string, tx *sql.Tx) (models.GroceryItem, error) {
+func (repo *GroceryRepository) GetById(ctx context.Context, groceryId string, userID string, dbFields []string) (models.GroceryItem, error) {
 	query := fmt.Sprintf(
 		"SELECT %v FROM %s WHERE id = UUID_TO_BIN(?) AND user_id = UUID_TO_BIN(?)",
 		utils.ConstructDBColumns(dbFields),
@@ -99,26 +104,11 @@ func (repo *GroceryRepository) GetById(groceryId string, userID string, dbFields
 	)
 	logger.Logger.Debug(query)
 
-	rows, err := tx.Query(query, groceryId, userID)
-	if err != nil {
-		return models.GroceryItem{}, fmt.Errorf("failed to fetch records: %w", err)
-	}
-	defer func() {
-		if err := rows.Close(); err != nil {
-			logger.Logger.Errorf("failed to close rows: %v", err)
-		}
-	}()
-
 	var groceryItem models.GroceryItem
-
-	if !rows.Next() {
-		return models.GroceryItem{}, fmt.Errorf("grocery item not found")
-	}
-
 	var idBytes, userIDBytes []byte
 	var addedDate time.Time
 
-	err = rows.Scan(
+	err := repo.DB.QueryRowContext(ctx, query, groceryId, userID).Scan(
 		&idBytes,
 		&groceryItem.ItemName,
 		&groceryItem.Quantity,
@@ -127,8 +117,11 @@ func (repo *GroceryRepository) GetById(groceryId string, userID string, dbFields
 		&groceryItem.Price,
 		&userIDBytes,
 	)
+	if err == sql.ErrNoRows {
+		return models.GroceryItem{}, fmt.Errorf("grocery item not found")
+	}
 	if err != nil {
-		return models.GroceryItem{}, fmt.Errorf("failed to scan row: %w", err)
+		return models.GroceryItem{}, fmt.Errorf("failed to fetch record: %w", err)
 	}
 
 	groceryItem.ID = utils.ConvertBinaryToUUID(idBytes)

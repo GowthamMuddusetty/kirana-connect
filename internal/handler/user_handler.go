@@ -53,11 +53,7 @@ func (h *UserHandler) CreateUser(c *gin.Context) {
 }
 
 func (h *UserHandler) GetAllUsers(c *gin.Context) {
-	tx := infra.BeginTransaction(c)
-	defer infra.Recover(c, tx)
-
-	resp := h.service.GetAllUsers(tx)
-	infra.HandleTransaction(resp.Status, http.StatusOK, tx)
+	resp := h.service.GetAllUsers(c.Request.Context())
 	c.JSON(resp.Status, resp)
 }
 
@@ -80,11 +76,7 @@ func (h *UserHandler) GetUserByID(c *gin.Context) {
 		return
 	}
 
-	tx := infra.BeginTransaction(c)
-	defer infra.Recover(c, tx)
-
-	resp := h.service.GetUserById(userIDStr, tx)
-	infra.HandleTransaction(resp.Status, http.StatusOK, tx)
+	resp := h.service.GetUserById(c.Request.Context(), userIDStr)
 	c.JSON(resp.Status, resp)
 }
 
@@ -149,6 +141,6 @@ func (h *UserHandler) DeleteUser(c *gin.Context) {
 	defer infra.Recover(c, tx)
 
 	resp := h.service.DeleteUser(userIDStr, tx)
-	infra.HandleTransaction(resp.Status, http.StatusNoContent, tx)
+	infra.HandleTransaction(resp.Status, http.StatusOK, tx)
 	c.JSON(resp.Status, resp)
 }

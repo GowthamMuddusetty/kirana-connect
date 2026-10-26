@@ -1,6 +1,7 @@
 package user
 
 import (
+	"context"
 	"fmt"
 	"regexp"
 	"testing"
@@ -61,13 +62,11 @@ func TestUserRepository_GetById(t *testing.T) {
 		rows := sqlmock.NewRows([]string{"id", "name", "email", "phone", "created_at", "updated_at"}).
 			AddRow(userID, "Chintu", "c@test.com", "123", time.Now(), time.Now())
 
-		mock.ExpectBegin()
 		mock.ExpectQuery(regexp.QuoteMeta(fmt.Sprintf("SELECT BIN_TO_UUID(id), name, email, phone, created_at, updated_at FROM %s", utils.USERS))).
 			WithArgs(userID).
 			WillReturnRows(rows)
 
-		tx, _ := db.Begin()
-		user, err := repo.GetById(userID, tx)
+		user, err := repo.GetById(context.Background(), userID)
 
 		assert.NoError(t, err)
 		assert.Equal(t, userID, user.ID)

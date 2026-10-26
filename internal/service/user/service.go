@@ -1,6 +1,7 @@
 package user
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 
@@ -62,8 +63,8 @@ func (s *UserService) CreateUser(payload dto.CreateUserRequest, tx *sql.Tx) util
 	return utils.HTTPResponse{Msg: "user created successfully", Status: 201, Data: newUser, TotalCount: 1}
 }
 
-func (s *UserService) GetAllUsers(tx *sql.Tx) utils.HTTPResponse {
-	users, err := s.UserRepo.GetAll(tx)
+func (s *UserService) GetAllUsers(ctx context.Context) utils.HTTPResponse {
+	users, err := s.UserRepo.GetAll(ctx)
 	if err != nil {
 		logger.Logger.Errorf("failed to get users: %v", err)
 		return utils.HTTPResponse{Msg: err.Error(), Status: 500, Data: nil, TotalCount: 0}
@@ -71,8 +72,8 @@ func (s *UserService) GetAllUsers(tx *sql.Tx) utils.HTTPResponse {
 	return utils.HTTPResponse{Msg: "users list", Status: 200, Data: users, TotalCount: int64(len(users))}
 }
 
-func (s *UserService) GetUserById(userID string, tx *sql.Tx) utils.HTTPResponse {
-	user, err := s.UserRepo.GetById(userID, tx)
+func (s *UserService) GetUserById(ctx context.Context, userID string) utils.HTTPResponse {
+	user, err := s.UserRepo.GetById(ctx, userID)
 	if err != nil {
 		logger.Logger.Errorf("failed to get user: %v", err)
 		return utils.HTTPResponse{Msg: err.Error(), Status: 500, Data: nil, TotalCount: 0}

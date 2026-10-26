@@ -1,6 +1,7 @@
 package user
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"testing"
@@ -23,13 +24,13 @@ func (m *MockUserRepository) Insert(payload dto.CreateUserRequest, tx *sql.Tx) (
 	return args.Get(0).(models.User), args.Error(1)
 }
 
-func (m *MockUserRepository) GetAll(tx *sql.Tx) ([]models.User, error) {
-	args := m.Called(tx)
+func (m *MockUserRepository) GetAll(ctx context.Context) ([]models.User, error) {
+	args := m.Called(ctx)
 	return args.Get(0).([]models.User), args.Error(1)
 }
 
-func (m *MockUserRepository) GetById(userID string, tx *sql.Tx) (models.User, error) {
-	args := m.Called(userID, tx)
+func (m *MockUserRepository) GetById(ctx context.Context, userID string) (models.User, error) {
+	args := m.Called(ctx, userID)
 	return args.Get(0).(models.User), args.Error(1)
 }
 
@@ -205,10 +206,10 @@ func TestGetUserById_Success(t *testing.T) {
 	}
 
 	// Setup expectation
-	mockRepo.On("GetById", userID, mock.Anything).Return(expectedUser, nil)
+	mockRepo.On("GetById", mock.Anything, userID).Return(expectedUser, nil)
 
 	// Execute
-	resp := s.GetUserById(userID, nil)
+	resp := s.GetUserById(context.Background(), userID)
 
 	// Assert
 	assert.Equal(t, 200, resp.Status)
@@ -223,10 +224,10 @@ func TestGetUserById_NotFound(t *testing.T) {
 	userID := "non-existent-id"
 
 	// Setup expectation: simulate user not found error
-	mockRepo.On("GetById", userID, mock.Anything).Return(models.User{}, fmt.Errorf("user not found"))
+	mockRepo.On("GetById", mock.Anything, userID).Return(models.User{}, fmt.Errorf("user not found"))
 
 	// Execute
-	resp := s.GetUserById(userID, nil)
+	resp := s.GetUserById(context.Background(), userID)
 
 	// Assert
 	assert.Equal(t, 500, resp.Status)

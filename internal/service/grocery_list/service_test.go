@@ -1,6 +1,7 @@
 package grocerylist
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"testing"
@@ -22,13 +23,13 @@ func (m *MockGroceryRepository) Insert(item dto.CreateGroceryRequest, tableName 
 	return args.Get(0).(models.GroceryItem), args.Error(1)
 }
 
-func (m *MockGroceryRepository) GetAll(userID string, tableName string, fields []string, tx *sql.Tx) ([]models.GroceryItem, error) {
-	args := m.Called(userID, tableName, fields, tx)
+func (m *MockGroceryRepository) GetAll(ctx context.Context, userID string, tableName string, fields []string) ([]models.GroceryItem, error) {
+	args := m.Called(ctx, userID, tableName, fields)
 	return args.Get(0).([]models.GroceryItem), args.Error(1)
 }
 
-func (m *MockGroceryRepository) GetById(id string, userID string, fields []string, tx *sql.Tx) (models.GroceryItem, error) {
-	args := m.Called(id, userID, fields, tx)
+func (m *MockGroceryRepository) GetById(ctx context.Context, id string, userID string, fields []string) (models.GroceryItem, error) {
+	args := m.Called(ctx, id, userID, fields)
 	return args.Get(0).(models.GroceryItem), args.Error(1)
 }
 
@@ -71,10 +72,10 @@ func TestGetGroceryById_Success(t *testing.T) {
 		UserID:   userID,
 	}
 
-	mockRepo.On("GetById", id, userID, []string{}, mock.Anything).
+	mockRepo.On("GetById", mock.Anything, id, userID, []string{}).
 		Return(item, nil)
 
-	resp := service.GetGroceryById(id, userID, nil)
+	resp := service.GetGroceryById(context.Background(), id, userID)
 
 	assert.Equal(t, 200, resp.Status)
 	assert.Equal(t, item, resp.Data)
@@ -87,9 +88,9 @@ func TestGetGroceryList_UsesAuthenticatedUser(t *testing.T) {
 	userID := "user-uuid"
 	items := []models.GroceryItem{{ID: "grocery-uuid", UserID: userID, ItemName: "Milk"}}
 
-	mockRepo.On("GetAll", userID, utils.GROCERY, []string(nil), mock.Anything).Return(items, nil)
+	mockRepo.On("GetAll", mock.Anything, userID, utils.GROCERY, []string(nil)).Return(items, nil)
 
-	resp := service.GetGroceryList(userID, nil)
+	resp := service.GetGroceryList(context.Background(), userID)
 
 	assert.Equal(t, 200, resp.Status)
 	assert.Equal(t, items, resp.Data)

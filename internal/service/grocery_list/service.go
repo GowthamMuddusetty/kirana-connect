@@ -1,6 +1,7 @@
 package grocerylist
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 
@@ -23,8 +24,8 @@ func (service *GroceryListService) AddGrocery(groceryItem dto.CreateGroceryReque
 	return utils.HTTPResponse{Msg: "grocery created successfully", Status: 201, Data: newItem, TotalCount: 1}
 }
 
-func (service *GroceryListService) GetGroceryList(userID string, tx *sql.Tx) utils.HTTPResponse {
-	groceryList, err := service.GroceryRepo.GetAll(userID, utils.GROCERY, nil, tx)
+func (service *GroceryListService) GetGroceryList(ctx context.Context, userID string) utils.HTTPResponse {
+	groceryList, err := service.GroceryRepo.GetAll(ctx, userID, utils.GROCERY, nil)
 	if err != nil {
 		logger.Logger.Errorf("failed to get grocery list: %v", err)
 		return utils.HTTPResponse{Msg: err.Error(), Status: 500, Data: nil, TotalCount: 0}
@@ -32,8 +33,8 @@ func (service *GroceryListService) GetGroceryList(userID string, tx *sql.Tx) uti
 	return utils.HTTPResponse{Msg: "grocery list", Status: 200, Data: groceryList, TotalCount: int64(len(groceryList))}
 }
 
-func (service *GroceryListService) GetGroceryById(groceryID string, userID string, tx *sql.Tx) utils.HTTPResponse {
-	groceryItem, err := service.GroceryRepo.GetById(groceryID, userID, []string{}, tx)
+func (service *GroceryListService) GetGroceryById(ctx context.Context, groceryID string, userID string) utils.HTTPResponse {
+	groceryItem, err := service.GroceryRepo.GetById(ctx, groceryID, userID, []string{})
 	if err != nil {
 		logger.Logger.Errorf("failed to get grocery by ID: %v", err)
 

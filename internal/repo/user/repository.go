@@ -1,6 +1,7 @@
 package user
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"strings"
@@ -45,13 +46,13 @@ func (repo *UserRepository) Insert(payload dto.CreateUserRequest, tx *sql.Tx) (m
 	}, nil
 }
 
-func (repo *UserRepository) GetAll(tx *sql.Tx) ([]models.User, error) {
+func (repo *UserRepository) GetAll(ctx context.Context) ([]models.User, error) {
 	query := fmt.Sprintf(
 		"SELECT BIN_TO_UUID(id), name, email, phone, created_at, updated_at FROM %s",
 		utils.USERS,
 	)
 
-	rows, err := tx.Query(query)
+	rows, err := repo.DB.QueryContext(ctx, query)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch users: %w", err)
 	}
@@ -68,17 +69,21 @@ func (repo *UserRepository) GetAll(tx *sql.Tx) ([]models.User, error) {
 		users = append(users, u)
 	}
 
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to fetch users: %w", err)
+	}
+
 	return users, nil
 }
 
-func (repo *UserRepository) GetById(userID string, tx *sql.Tx) (models.User, error) {
+func (repo *UserRepository) GetById(ctx context.Context, userID string) (models.User, error) {
 	query := fmt.Sprintf(
 		"SELECT BIN_TO_UUID(id), name, email, phone, created_at, updated_at FROM %s WHERE id = UUID_TO_BIN(?)",
 		utils.USERS,
 	)
 
 	var u models.User
-	err := tx.QueryRow(query, userID).Scan(&u.ID, &u.Name, &u.Email, &u.Phone, &u.CreatedAt, &u.UpdatedAt)
+	err := repo.DB.QueryRowContext(ctx, query, userID).Scan(&u.ID, &u.Name, &u.Email, &u.Phone, &u.CreatedAt, &u.UpdatedAt)
 	if err == sql.ErrNoRows {
 		return models.User{}, fmt.Errorf("user not found for id: %s", userID)
 	}

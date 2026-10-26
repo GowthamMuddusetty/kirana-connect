@@ -72,11 +72,7 @@ func (h *GroceryHandler) GetGroceryList(c *gin.Context) {
 		return
 	}
 
-	tx := infra.BeginTransaction(c)
-	defer infra.Recover(c, tx)
-
-	resp := h.service.GetGroceryList(userIDStr, tx)
-	infra.HandleTransaction(resp.Status, http.StatusOK, tx)
+	resp := h.service.GetGroceryList(c.Request.Context(), userIDStr)
 
 	c.JSON(resp.Status, resp)
 }
@@ -106,12 +102,8 @@ func (h *GroceryHandler) GetGroceryByID(c *gin.Context) {
 		return
 	}
 
-	tx := infra.BeginTransaction(c)
-	defer infra.Recover(c, tx)
+	resp := h.service.GetGroceryById(c.Request.Context(), id, userIDStr)
 
-	resp := h.service.GetGroceryById(id, userIDStr, tx)
-
-	infra.HandleTransaction(resp.Status, http.StatusOK, tx)
 	c.JSON(resp.Status, resp)
 }
 
