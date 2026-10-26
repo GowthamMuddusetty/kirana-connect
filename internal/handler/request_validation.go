@@ -14,6 +14,15 @@ import (
 
 func respondWithTransactionError(c *gin.Context, err error) {
 	logger.Logger.Errorf("failed to begin transaction: %v", err)
+	respondWithInternalServerError(c)
+}
+
+func respondWithTransactionCompletionError(c *gin.Context, err error) {
+	logger.Logger.Errorf("failed to complete transaction: %v", err)
+	respondWithInternalServerError(c)
+}
+
+func respondWithInternalServerError(c *gin.Context) {
 	c.JSON(http.StatusInternalServerError, utils.HTTPResponse{
 		Msg:    "internal server error",
 		Status: http.StatusInternalServerError,

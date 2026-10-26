@@ -71,6 +71,7 @@ func TestGroceryHandler(t *testing.T) {
 		setupMock      func(m *MockGroceryService, md sqlmock.Sqlmock)
 		expectedStatus int
 		expectedBody   string
+		unexpectedBody []string
 	}{
 		{
 			name:    "Add Grocery - Success",
@@ -86,6 +87,20 @@ func TestGroceryHandler(t *testing.T) {
 			expectedBody:   "created",
 		},
 		{
+			name:    "Add Grocery - Commit Failure",
+			method:  "POST",
+			url:     "/grocery/add",
+			payload: dto.CreateGroceryRequest{ItemName: "Apple", Quantity: 5, Category: "Fruit", Price: 10},
+			setupMock: func(m *MockGroceryService, md sqlmock.Sqlmock) {
+				md.ExpectBegin()
+				md.ExpectCommit().WillReturnError(errors.New("database commit details"))
+				m.On("AddGrocery", mock.Anything, validUserID, mock.Anything).Return(utils.HTTPResponse{Status: http.StatusCreated, Msg: "created"})
+			},
+			expectedStatus: http.StatusInternalServerError,
+			expectedBody:   "internal server error",
+			unexpectedBody: []string{"database commit details", "created"},
+		},
+		{
 			name:    "Add Grocery - Transaction Start Failure",
 			method:  "POST",
 			url:     "/grocery/add",
@@ -95,6 +110,7 @@ func TestGroceryHandler(t *testing.T) {
 			},
 			expectedStatus: http.StatusInternalServerError,
 			expectedBody:   "internal server error",
+			unexpectedBody: []string{"database unavailable"},
 		},
 		{
 			name:    "Add Grocery - Rejects Whitespace Item Name",
@@ -163,6 +179,7 @@ func TestGroceryHandler(t *testing.T) {
 			},
 			expectedStatus: http.StatusInternalServerError,
 			expectedBody:   "internal server error",
+			unexpectedBody: []string{"database unavailable"},
 		},
 		{
 			name:   "Delete Grocery - Service Failure",
@@ -185,6 +202,7 @@ func TestGroceryHandler(t *testing.T) {
 			},
 			expectedStatus: http.StatusInternalServerError,
 			expectedBody:   "internal server error",
+			unexpectedBody: []string{"database unavailable"},
 		},
 	}
 
@@ -219,8 +237,8 @@ func TestGroceryHandler(t *testing.T) {
 
 			assert.Equal(t, tt.expectedStatus, w.Code)
 			assert.Contains(t, w.Body.String(), tt.expectedBody)
-			if tt.expectedStatus == http.StatusInternalServerError && tt.expectedBody == "internal server error" {
-				assert.NotContains(t, w.Body.String(), "database unavailable")
+			for _, unexpected := range tt.unexpectedBody {
+				assert.NotContains(t, w.Body.String(), unexpected)
 			}
 			ms.AssertExpectations(t)
 			assert.NoError(t, mockDB.ExpectationsWereMet())
