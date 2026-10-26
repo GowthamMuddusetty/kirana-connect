@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/GowthamMuddusetty/grocery_shop/internal/apperrors"
 	"github.com/GowthamMuddusetty/grocery_shop/internal/dto"
 	"github.com/GowthamMuddusetty/grocery_shop/internal/models"
 	"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
@@ -84,10 +85,19 @@ func (repo *UserRepository) GetById(ctx context.Context, userID string) (models.
 	)
 
 	var u models.User
-	err := repo.DB.QueryRowContext(ctx, query, userID).Scan(&u.ID, &u.Name, &u.Email, &u.Phone, &u.CreatedAt, &u.UpdatedAt)
+	err := repo.DB.QueryRowContext(ctx, query, userID).Scan(
+		&u.ID,
+		&u.Name,
+		&u.Email,
+		&u.Phone,
+		&u.CreatedAt,
+		&u.UpdatedAt,
+	)
+
 	if errors.Is(err, sql.ErrNoRows) {
-		return models.User{}, fmt.Errorf("user not found for id: %s", userID)
+		return models.User{}, fmt.Errorf("%w: %s", apperrors.ErrUserNotFound, userID)
 	}
+
 	if err != nil {
 		return models.User{}, fmt.Errorf("failed to fetch user: %w", err)
 	}
@@ -123,7 +133,7 @@ func (repo *UserRepository) GetByEmail(email string, tx *sql.Tx) (models.User, e
 	)
 
 	if errors.Is(err, sql.ErrNoRows) {
-		return models.User{}, fmt.Errorf("user not found")
+		return models.User{}, fmt.Errorf("%w", apperrors.ErrUserNotFound)
 	}
 
 	if err != nil {

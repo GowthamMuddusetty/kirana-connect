@@ -4,11 +4,14 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"net/http"
 	"testing"
 
+	"github.com/GowthamMuddusetty/grocery_shop/internal/apperrors"
 	"github.com/GowthamMuddusetty/grocery_shop/internal/config"
 	"github.com/GowthamMuddusetty/grocery_shop/internal/dto"
 	"github.com/GowthamMuddusetty/grocery_shop/internal/models"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"golang.org/x/crypto/bcrypt"
@@ -172,7 +175,7 @@ func TestCreateUser_Success(t *testing.T) {
 	mockRepo.AssertExpectations(t)
 }
 
-func TestCreateUser_Failure(t *testing.T) {
+func TestCreateUser_UnexpectedFailureDoesNotExposeDetails(t *testing.T) {
 	mockRepo := new(MockUserRepository)
 	s := &UserService{UserRepo: mockRepo}
 
@@ -180,16 +183,18 @@ func TestCreateUser_Failure(t *testing.T) {
 		Name:  "Chintu",
 		Email: "chintu@example.com",
 	}
+	internalError := "db connection error"
 
 	// Setup expectation: simulate a database error
-	mockRepo.On("Insert", payload, mock.Anything).Return(models.User{}, fmt.Errorf("db connection error"))
+	mockRepo.On("Insert", payload, mock.Anything).Return(models.User{}, fmt.Errorf("%s", internalError))
 
 	// Execute
 	resp := s.CreateUser(payload, nil)
 
 	// Assert
 	assert.Equal(t, 500, resp.Status)
-	assert.Contains(t, resp.Msg, "db connection error")
+	assert.Equal(t, internalServerErrorMessage, resp.Msg)
+	assert.NotContains(t, resp.Msg, internalError)
 	assert.Nil(t, resp.Data)
 	mockRepo.AssertExpectations(t)
 }
@@ -221,17 +226,18 @@ func TestGetUserById_NotFound(t *testing.T) {
 	mockRepo := new(MockUserRepository)
 	s := &UserService{UserRepo: mockRepo}
 
-	userID := "non-existent-id"
+	userID := uuid.New().String()
 
-	// Setup expectation: simulate user not found error
-	mockRepo.On("GetById", mock.Anything, userID).Return(models.User{}, fmt.Errorf("user not found"))
+	mockRepo.On("GetById", mock.Anything, userID).
+		Return(models.User{}, fmt.Errorf("%w: %s", apperrors.ErrUserNotFound, userID))
 
-	// Execute
 	resp := s.GetUserById(context.Background(), userID)
 
-	// Assert
-	assert.Equal(t, 500, resp.Status)
-	assert.Contains(t, resp.Msg, "user not found")
+	assert.Equal(t, http.StatusNotFound, resp.Status)
+	assert.Equal(t, apperrors.ErrUserNotFound.Error(), resp.Msg)
+	assert.Nil(t, resp.Data)
+	assert.EqualValues(t, 0, resp.TotalCount)
+
 	mockRepo.AssertExpectations(t)
 }
 
