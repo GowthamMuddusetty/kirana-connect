@@ -48,11 +48,11 @@ func (repo *GroceryRepository) Insert(grocery_item dto.CreateGroceryRequest, tab
 	}, nil
 }
 
-func (repo *GroceryRepository) GetAll(tableName string, db_fields []string, tx *sql.Tx) ([]models.GroceryItem, error) {
-	query := fmt.Sprintf("SELECT %v FROM %s", utils.ConstructDBColumns(db_fields), tableName)
+func (repo *GroceryRepository) GetAll(userID string, tableName string, db_fields []string, tx *sql.Tx) ([]models.GroceryItem, error) {
+	query := fmt.Sprintf("SELECT %v FROM %s WHERE user_id = UUID_TO_BIN(?)", utils.ConstructDBColumns(db_fields), tableName)
 	logger.Logger.Debug(query)
 
-	rows, err := tx.Query(query)
+	rows, err := tx.Query(query, userID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch records: %w", err)
 	}

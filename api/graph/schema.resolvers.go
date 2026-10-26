@@ -58,7 +58,8 @@ func (r *queryResolver) GroceryList(ctx context.Context) ([]*model.Grocery, erro
 	if err != nil {
 		return nil, fmt.Errorf("failed to start transaction: %w", err)
 	}
-	grocery_items, err := r.GroceryRepo.GetAll(utils.GROCERY, []string{}, tx)
+	// The GraphQL server has no authentication context; an empty owner fails closed.
+	grocery_items, err := r.GroceryRepo.GetAll("", utils.GROCERY, []string{}, tx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch grocery items: %w", err)
 	}

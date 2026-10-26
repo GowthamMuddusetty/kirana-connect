@@ -23,8 +23,8 @@ func (service *GroceryListService) AddGrocery(groceryItem dto.CreateGroceryReque
 	return utils.HTTPResponse{Msg: "grocery created successfully", Status: 201, Data: newItem, TotalCount: 1}
 }
 
-func (service *GroceryListService) GetGroceryList(tx *sql.Tx) utils.HTTPResponse {
-	groceryList, err := service.GroceryRepo.GetAll(utils.GROCERY, nil, tx)
+func (service *GroceryListService) GetGroceryList(userID string, tx *sql.Tx) utils.HTTPResponse {
+	groceryList, err := service.GroceryRepo.GetAll(userID, utils.GROCERY, nil, tx)
 	if err != nil {
 		logger.Logger.Errorf("failed to get grocery list: %v", err)
 		return utils.HTTPResponse{Msg: err.Error(), Status: 500, Data: nil, TotalCount: 0}

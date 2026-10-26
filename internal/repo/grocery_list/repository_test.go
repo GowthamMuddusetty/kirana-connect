@@ -78,6 +78,44 @@ func TestGroceryRepository_GetById(t *testing.T) {
 		assert.Equal(t, "Milk", item.ItemName)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
+
+	t.Run("Not Found For Different User", func(t *testing.T) {
+		mock.ExpectBegin()
+		mock.ExpectQuery(regexp.QuoteMeta("SELECT * FROM grocery_list WHERE id = UUID_TO_BIN(?) AND user_id = UUID_TO_BIN(?)")).
+			WithArgs(groceryID, userID).
+			WillReturnRows(sqlmock.NewRows([]string{"id", "item_name", "quantity", "category", "added_date", "price", "user_id"}))
+
+		tx, _ := db.Begin()
+		_, err := repo.GetById(groceryID, userID, []string{}, tx)
+
+		assert.EqualError(t, err, "grocery item not found")
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+}
+
+func TestGroceryRepository_GetAllByUser(t *testing.T) {
+	db, mock, _ := sqlmock.New()
+	defer func() { _ = db.Close() }()
+	repo := &GroceryRepository{DB: db}
+	userID := "61626364-6566-6768-696a-6b6c6d6e6f70"
+	ownedItemID := []byte("1234567890123456")
+	ownedUserID := []byte("abcdefghijklmnop")
+	rows := sqlmock.NewRows([]string{"id", "item_name", "quantity", "category", "added_date", "price", "user_id"}).
+		AddRow(ownedItemID, "Milk", 2, "Dairy", time.Now(), 60, ownedUserID)
+
+	mock.ExpectBegin()
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT * FROM grocery_list WHERE user_id = UUID_TO_BIN(?)")).
+		WithArgs(userID).
+		WillReturnRows(rows)
+
+	tx, _ := db.Begin()
+	items, err := repo.GetAll(userID, utils.GROCERY, nil, tx)
+
+	assert.NoError(t, err)
+	assert.Len(t, items, 1)
+	assert.Equal(t, "Milk", items[0].ItemName)
+	assert.Equal(t, userID, items[0].UserID)
+	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
 func TestGroceryRepository_UpdateGrocery(t *testing.T) {
@@ -105,7 +143,7 @@ func TestGroceryRepository_UpdateGrocery(t *testing.T) {
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
-	t.Run("Failure - Not Found", func(t *testing.T) {
+	t.Run("Not Found For Different User", func(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectExec(regexp.QuoteMeta(fmt.Sprintf("UPDATE %s", utils.GROCERY))).
 			WithArgs(newPrice, groceryID, userID).
@@ -145,7 +183,7 @@ func TestGroceryRepository_DeleteGrocery(t *testing.T) {
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
-	t.Run("Failure - Not Found", func(t *testing.T) {
+	t.Run("Not Found For Different User", func(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectExec(regexp.QuoteMeta(fmt.Sprintf("DELETE FROM %s", utils.GROCERY))).
 			WithArgs(groceryID, userID).
