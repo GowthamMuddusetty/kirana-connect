@@ -21,16 +21,17 @@ func BeginTransaction(ctx *gin.Context) (*sql.Tx, error) {
 }
 
 // HandleTransaction commits or rolls back the transaction based on expected HTTP status.
-func HandleTransaction(actualStatus, expectedStatus int, tx *sql.Tx) {
+func HandleTransaction(actualStatus, expectedStatus int, tx *sql.Tx) error {
 	if actualStatus == expectedStatus {
 		if err := tx.Commit(); err != nil {
-			logger.Logger.Errorf("failed to commit transaction: %v", err)
+			return fmt.Errorf("failed to commit transaction: %w", err)
 		}
 	} else {
 		if err := tx.Rollback(); err != nil {
-			logger.Logger.Errorf("failed to rollback transaction: %v", err)
+			return fmt.Errorf("failed to rollback transaction: %w", err)
 		}
 	}
+	return nil
 }
 
 // Recover handles panics, logs stack trace, and ensures rollback.

@@ -34,7 +34,10 @@ func (h *UserHandler) Login(c *gin.Context) {
 
 	resp := h.service.Login(req, tx)
 
-	infra.HandleTransaction(resp.Status, http.StatusOK, tx)
+	if err := infra.HandleTransaction(resp.Status, http.StatusOK, tx); err != nil {
+		respondWithTransactionCompletionError(c, err)
+		return
+	}
 	c.JSON(resp.Status, resp)
 }
 
@@ -53,7 +56,10 @@ func (h *UserHandler) CreateUser(c *gin.Context) {
 	defer infra.Recover(c, tx)
 
 	resp := h.service.CreateUser(req, tx)
-	infra.HandleTransaction(resp.Status, http.StatusCreated, tx)
+	if err := infra.HandleTransaction(resp.Status, http.StatusCreated, tx); err != nil {
+		respondWithTransactionCompletionError(c, err)
+		return
+	}
 	c.JSON(resp.Status, resp)
 }
 
@@ -123,7 +129,10 @@ func (h *UserHandler) UpdateUser(c *gin.Context) {
 	defer infra.Recover(c, tx)
 
 	resp := h.service.UpdateUser(userIDStr, req, tx)
-	infra.HandleTransaction(resp.Status, http.StatusOK, tx)
+	if err := infra.HandleTransaction(resp.Status, http.StatusOK, tx); err != nil {
+		respondWithTransactionCompletionError(c, err)
+		return
+	}
 	c.JSON(resp.Status, resp)
 }
 
@@ -154,6 +163,9 @@ func (h *UserHandler) DeleteUser(c *gin.Context) {
 	defer infra.Recover(c, tx)
 
 	resp := h.service.DeleteUser(userIDStr, tx)
-	infra.HandleTransaction(resp.Status, http.StatusOK, tx)
+	if err := infra.HandleTransaction(resp.Status, http.StatusOK, tx); err != nil {
+		respondWithTransactionCompletionError(c, err)
+		return
+	}
 	c.JSON(resp.Status, resp)
 }

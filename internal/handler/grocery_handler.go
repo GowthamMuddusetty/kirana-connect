@@ -52,7 +52,10 @@ func (h *GroceryHandler) AddGrocery(c *gin.Context) {
 	defer infra.Recover(c, tx)
 
 	resp := h.service.AddGrocery(req, userIDStr, tx)
-	infra.HandleTransaction(resp.Status, http.StatusCreated, tx)
+	if err := infra.HandleTransaction(resp.Status, http.StatusCreated, tx); err != nil {
+		respondWithTransactionCompletionError(c, err)
+		return
+	}
 
 	c.JSON(resp.Status, resp)
 }
@@ -156,7 +159,10 @@ func (h *GroceryHandler) UpdateGrocery(c *gin.Context) {
 
 	resp := h.service.UpdateGrocery(id, userIDStr, req, tx)
 
-	infra.HandleTransaction(resp.Status, http.StatusOK, tx)
+	if err := infra.HandleTransaction(resp.Status, http.StatusOK, tx); err != nil {
+		respondWithTransactionCompletionError(c, err)
+		return
+	}
 	c.JSON(resp.Status, resp)
 }
 
@@ -194,6 +200,9 @@ func (h *GroceryHandler) DeleteGrocery(c *gin.Context) {
 
 	resp := h.service.DeleteGrocery(id, userIDStr, tx)
 
-	infra.HandleTransaction(resp.Status, http.StatusOK, tx)
+	if err := infra.HandleTransaction(resp.Status, http.StatusOK, tx); err != nil {
+		respondWithTransactionCompletionError(c, err)
+		return
+	}
 	c.JSON(resp.Status, resp)
 }
