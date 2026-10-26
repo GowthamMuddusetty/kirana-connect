@@ -2,6 +2,7 @@ package infra
 
 import (
 	"database/sql"
+	"fmt"
 	"runtime/debug"
 
 	"github.com/GowthamMuddusetty/grocery_shop/internal/database"
@@ -11,12 +12,12 @@ import (
 )
 
 // BeginTransaction starts a new SQL transaction scoped to the request context.
-func BeginTransaction(ctx *gin.Context) *sql.Tx {
+func BeginTransaction(ctx *gin.Context) (*sql.Tx, error) {
 	tx, err := database.GetClient().BeginTx(ctx, nil)
 	if err != nil {
-		panic(err)
+		return nil, fmt.Errorf("failed to begin transaction: %w", err)
 	}
-	return tx
+	return tx, nil
 }
 
 // HandleTransaction commits or rolls back the transaction based on expected HTTP status.

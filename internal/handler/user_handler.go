@@ -25,7 +25,11 @@ func (h *UserHandler) Login(c *gin.Context) {
 		return
 	}
 
-	tx := infra.BeginTransaction(c)
+	tx, err := infra.BeginTransaction(c)
+	if err != nil {
+		respondWithTransactionError(c, err)
+		return
+	}
 	defer infra.Recover(c, tx)
 
 	resp := h.service.Login(req, tx)
@@ -41,7 +45,11 @@ func (h *UserHandler) CreateUser(c *gin.Context) {
 		return
 	}
 
-	tx := infra.BeginTransaction(c)
+	tx, err := infra.BeginTransaction(c)
+	if err != nil {
+		respondWithTransactionError(c, err)
+		return
+	}
 	defer infra.Recover(c, tx)
 
 	resp := h.service.CreateUser(req, tx)
@@ -107,7 +115,11 @@ func (h *UserHandler) UpdateUser(c *gin.Context) {
 		return
 	}
 
-	tx := infra.BeginTransaction(c)
+	tx, err := infra.BeginTransaction(c)
+	if err != nil {
+		respondWithTransactionError(c, err)
+		return
+	}
 	defer infra.Recover(c, tx)
 
 	resp := h.service.UpdateUser(userIDStr, req, tx)
@@ -134,7 +146,11 @@ func (h *UserHandler) DeleteUser(c *gin.Context) {
 		return
 	}
 
-	tx := infra.BeginTransaction(c)
+	tx, err := infra.BeginTransaction(c)
+	if err != nil {
+		respondWithTransactionError(c, err)
+		return
+	}
 	defer infra.Recover(c, tx)
 
 	resp := h.service.DeleteUser(userIDStr, tx)
