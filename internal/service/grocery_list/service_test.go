@@ -150,19 +150,21 @@ func TestGroceryNotFoundErrorsReturnNotFound(t *testing.T) {
 	}
 }
 
-func TestDeleteGrocery_Failure(t *testing.T) {
+func TestDeleteGrocery_UnexpectedFailureDoesNotExposeDetails(t *testing.T) {
 	mockRepo := new(MockGroceryRepository)
 	service := &GroceryListService{GroceryRepo: mockRepo}
 
 	id := "grocery-uuid"
 	userID := "user-uuid"
+	internalError := "database connection details"
 
 	mockRepo.On("DeleteGrocery", id, userID, mock.Anything).
-		Return(fmt.Errorf("delete failed"))
+		Return(fmt.Errorf("%s", internalError))
 
 	resp := service.DeleteGrocery(id, userID, nil)
 
 	assert.Equal(t, 500, resp.Status)
-	assert.Contains(t, resp.Msg, "delete failed")
+	assert.Equal(t, internalServerErrorMessage, resp.Msg)
+	assert.NotContains(t, resp.Msg, internalError)
 	mockRepo.AssertExpectations(t)
 }
