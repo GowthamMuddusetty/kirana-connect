@@ -21,10 +21,7 @@ func NewUserHandler(service user_service.UserServiceInterface) *UserHandler {
 func (h *UserHandler) Login(c *gin.Context) {
 	var req dto.LoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, utils.HTTPResponse{
-			Status: http.StatusBadRequest,
-			Msg:    err.Error(),
-		})
+		respondWithBindingError(c, err)
 		return
 	}
 
@@ -40,7 +37,7 @@ func (h *UserHandler) Login(c *gin.Context) {
 func (h *UserHandler) CreateUser(c *gin.Context) {
 	var req dto.CreateUserRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, utils.HTTPResponse{Msg: err.Error(), Status: http.StatusBadRequest})
+		respondWithBindingError(c, err)
 		return
 	}
 
@@ -101,7 +98,7 @@ func (h *UserHandler) UpdateUser(c *gin.Context) {
 
 	var req dto.UpdateUserRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, utils.HTTPResponse{Msg: err.Error(), Status: http.StatusBadRequest})
+		respondWithBindingError(c, err)
 		return
 	}
 

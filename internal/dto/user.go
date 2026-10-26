@@ -1,14 +1,14 @@
 package dto
 
 type CreateUserRequest struct {
-	Name     string `json:"name" binding:"required"`
-	Email    string `json:"email" binding:"required,email"`
-	Phone    string `json:"phone" binding:"required"`
+	Name     string `json:"name" binding:"required,notblank,max=100"`
+	Email    string `json:"email" binding:"required,email,max=255"`
+	Phone    string `json:"phone" binding:"required,notblank,max=15"`
 	Password string `json:"password" binding:"required,min=8"`
 }
 
 type UpdateUserRequest struct {
-	Name  *string `json:"name,omitempty"`
-	Email *string `json:"email,omitempty"`
-	Phone *string `json:"phone,omitempty"`
+	Name  *string `json:"name,omitempty" binding:"omitempty,notblank,max=100"`
+	Email *string `json:"email,omitempty" binding:"omitempty,email,max=255"`
+	Phone *string `json:"phone,omitempty" binding:"omitempty,notblank,max=15"`
 }

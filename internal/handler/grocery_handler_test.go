@@ -24,6 +24,10 @@ func stringPtr(s string) *string {
 	return &s
 }
 
+func intPtr(i int) *int {
+	return &i
+}
+
 type MockGroceryService struct {
 	mock.Mock
 }
@@ -81,6 +85,16 @@ func TestGroceryHandler(t *testing.T) {
 			expectedBody:   "created",
 		},
 		{
+			name:    "Add Grocery - Rejects Whitespace Item Name",
+			method:  "POST",
+			url:     "/grocery/add",
+			payload: dto.CreateGroceryRequest{ItemName: " \t ", Quantity: 1, Category: "Dairy"},
+			setupMock: func(m *MockGroceryService, md sqlmock.Sqlmock) {
+			},
+			expectedStatus: 400,
+			expectedBody:   "item_name must not be blank",
+		},
+		{
 			name:   "Get Grocery List - Authenticated User",
 			method: "GET",
 			url:    "/grocery/list?user_id=another-user",
@@ -103,6 +117,16 @@ func TestGroceryHandler(t *testing.T) {
 			},
 			expectedStatus: 200,
 			expectedBody:   "found",
+		},
+		{
+			name:    "Update Grocery - Rejects Nonpositive Quantity",
+			method:  "PATCH",
+			url:     "/grocery/" + validItemID,
+			payload: dto.UpdateGroceryRequest{Quantity: intPtr(0)},
+			setupMock: func(m *MockGroceryService, md sqlmock.Sqlmock) {
+			},
+			expectedStatus: 400,
+			expectedBody:   "quantity must be greater than 0",
 		},
 		{
 			name:    "Update Grocery - Success",

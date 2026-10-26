@@ -95,6 +95,15 @@ func TestUserHandler(t *testing.T) {
 			expectedBody:   "required",
 		},
 		{
+			name:           "Create User - Rejects Whitespace Name",
+			method:         "POST",
+			url:            "/user/add",
+			payload:        dto.CreateUserRequest{Name: " \t ", Email: "john@example.com", Phone: "1234567890", Password: "password123"},
+			setupMock:      func(m *MockUserService, md sqlmock.Sqlmock) {},
+			expectedStatus: 400,
+			expectedBody:   "name must not be blank",
+		},
+		{
 			name:   "Get All Users - Success",
 			method: "GET",
 			url:    "/user/list",
@@ -113,6 +122,16 @@ func TestUserHandler(t *testing.T) {
 			},
 			expectedStatus: 200,
 			expectedBody:   "found",
+		},
+		{
+			name:    "Update User - Rejects Invalid Email",
+			method:  "PATCH",
+			url:     "/user/me",
+			payload: dto.UpdateUserRequest{Email: stringPtr("not-an-email")},
+			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
+			},
+			expectedStatus: 400,
+			expectedBody:   "email must be a valid email address",
 		},
 		{
 			name:    "Update User - Success",
@@ -220,6 +239,16 @@ func TestLoginHandler(t *testing.T) {
 			},
 			expectedStatus: 400,
 			expectedBody:   "required",
+		},
+		{
+			name: "Login - Rejects Invalid Email",
+			payload: dto.LoginRequest{
+				Email:    "not-an-email",
+				Password: "password123",
+			},
+			setupMock:      func(m *MockUserService, md sqlmock.Sqlmock) {},
+			expectedStatus: 400,
+			expectedBody:   "email must be a valid email address",
 		},
 	}
 

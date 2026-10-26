@@ -20,9 +20,6 @@ func NewGroceryHandler(service grocery_service.GroceryServiceInterface) *Grocery
 }
 
 func (h *GroceryHandler) AddGrocery(c *gin.Context) {
-	tx := infra.BeginTransaction(c)
-	defer infra.Recover(c, tx)
-
 	userID, exists := c.Get("user_id")
 	if !exists {
 		c.JSON(http.StatusUnauthorized, utils.HTTPResponse{
@@ -43,9 +40,12 @@ func (h *GroceryHandler) AddGrocery(c *gin.Context) {
 
 	var req dto.CreateGroceryRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, utils.HTTPResponse{Msg: err.Error(), Status: http.StatusBadRequest})
+		respondWithBindingError(c, err)
 		return
 	}
+
+	tx := infra.BeginTransaction(c)
+	defer infra.Recover(c, tx)
 
 	resp := h.service.AddGrocery(req, userIDStr, tx)
 	infra.HandleTransaction(resp.Status, http.StatusCreated, tx)
@@ -128,7 +128,7 @@ func (h *GroceryHandler) UpdateGrocery(c *gin.Context) {
 
 	var req dto.UpdateGroceryRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, utils.HTTPResponse{Msg: err.Error(), Status: http.StatusBadRequest})
+		respondWithBindingError(c, err)
 		return
 	}
 
