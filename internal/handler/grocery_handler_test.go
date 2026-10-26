@@ -32,8 +32,8 @@ func (m *MockGroceryService) AddGrocery(item dto.CreateGroceryRequest, userID st
 	return args.Get(0).(utils.HTTPResponse)
 }
 
-func (m *MockGroceryService) GetGroceryList(tx *sql.Tx) utils.HTTPResponse {
-	args := m.Called(tx)
+func (m *MockGroceryService) GetGroceryList(userID string, tx *sql.Tx) utils.HTTPResponse {
+	args := m.Called(userID, tx)
 	return args.Get(0).(utils.HTTPResponse)
 }
 
@@ -78,6 +78,22 @@ func TestGroceryHandler(t *testing.T) {
 			},
 			expectedStatus: 201,
 			expectedBody:   "created",
+		},
+		{
+			name:   "Get Grocery List - Authenticated User",
+			method: "GET",
+			url:    "/grocery/list?user_id=another-user",
+			setupMock: func(m *MockGroceryService, md sqlmock.Sqlmock) {
+				md.ExpectBegin()
+				md.ExpectCommit()
+				m.On("GetGroceryList", validUserID, mock.Anything).Return(utils.HTTPResponse{
+					Status: 200,
+					Msg:    "own grocery list",
+					Data:   []string{"own item"},
+				})
+			},
+			expectedStatus: 200,
+			expectedBody:   "own grocery list",
 		},
 		{
 			name:   "Get Grocery By ID - Success",
@@ -132,6 +148,7 @@ func TestGroceryHandler(t *testing.T) {
 			g.Use(mockAuthMiddleware(validUserID))
 			{
 				g.POST("/add", h.AddGrocery)
+				g.GET("/list", h.GetGroceryList)
 				g.GET("/:id", h.GetGroceryByID)
 				g.PATCH("/:id", h.UpdateGrocery)
 				g.DELETE("/:id", h.DeleteGrocery)

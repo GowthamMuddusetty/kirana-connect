@@ -22,8 +22,8 @@ func (m *MockGroceryRepository) Insert(item dto.CreateGroceryRequest, tableName 
 	return args.Get(0).(models.GroceryItem), args.Error(1)
 }
 
-func (m *MockGroceryRepository) GetAll(tableName string, fields []string, tx *sql.Tx) ([]models.GroceryItem, error) {
-	args := m.Called(tableName, fields, tx)
+func (m *MockGroceryRepository) GetAll(userID string, tableName string, fields []string, tx *sql.Tx) ([]models.GroceryItem, error) {
+	args := m.Called(userID, tableName, fields, tx)
 	return args.Get(0).([]models.GroceryItem), args.Error(1)
 }
 
@@ -78,6 +78,21 @@ func TestGetGroceryById_Success(t *testing.T) {
 
 	assert.Equal(t, 200, resp.Status)
 	assert.Equal(t, item, resp.Data)
+	mockRepo.AssertExpectations(t)
+}
+
+func TestGetGroceryList_UsesAuthenticatedUser(t *testing.T) {
+	mockRepo := new(MockGroceryRepository)
+	service := &GroceryListService{GroceryRepo: mockRepo}
+	userID := "user-uuid"
+	items := []models.GroceryItem{{ID: "grocery-uuid", UserID: userID, ItemName: "Milk"}}
+
+	mockRepo.On("GetAll", userID, utils.GROCERY, []string(nil), mock.Anything).Return(items, nil)
+
+	resp := service.GetGroceryList(userID, nil)
+
+	assert.Equal(t, 200, resp.Status)
+	assert.Equal(t, items, resp.Data)
 	mockRepo.AssertExpectations(t)
 }
 
