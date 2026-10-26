@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/GowthamMuddusetty/grocery_shop/internal/apperrors"
 	"github.com/GowthamMuddusetty/grocery_shop/internal/dto"
 	"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
 	"github.com/stretchr/testify/assert"
@@ -85,7 +86,8 @@ func TestGroceryRepository_GetById(t *testing.T) {
 
 		_, err := repo.GetById(context.Background(), groceryID, userID, []string{})
 
-		assert.EqualError(t, err, "grocery item not found")
+		assert.ErrorIs(t, err, apperrors.ErrGroceryItemNotFound)
+		assert.EqualError(t, err, apperrors.ErrGroceryItemNotFound.Error())
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }
@@ -150,7 +152,7 @@ func TestGroceryRepository_UpdateGrocery(t *testing.T) {
 		_ = tx.Rollback()
 
 		assert.Error(t, err)
-		assert.Contains(t, err.Error(), "grocery item not found")
+		assert.ErrorIs(t, err, apperrors.ErrGroceryItemNotFound)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }
@@ -190,7 +192,7 @@ func TestGroceryRepository_DeleteGrocery(t *testing.T) {
 		_ = tx.Rollback()
 
 		assert.Error(t, err)
-		assert.Contains(t, err.Error(), "grocery item not found")
+		assert.ErrorIs(t, err, apperrors.ErrGroceryItemNotFound)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }

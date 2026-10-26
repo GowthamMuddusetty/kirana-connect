@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/GowthamMuddusetty/grocery_shop/internal/apperrors"
 	"github.com/GowthamMuddusetty/grocery_shop/internal/dto"
 	"github.com/GowthamMuddusetty/grocery_shop/internal/models"
 	"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
@@ -95,6 +96,58 @@ func TestGetGroceryList_UsesAuthenticatedUser(t *testing.T) {
 	assert.Equal(t, 200, resp.Status)
 	assert.Equal(t, items, resp.Data)
 	mockRepo.AssertExpectations(t)
+}
+
+func TestGroceryNotFoundErrorsReturnNotFound(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup func(*MockGroceryRepository)
+		call  func(*GroceryListService) utils.HTTPResponse
+	}{
+		{
+			name: "Get",
+			setup: func(repo *MockGroceryRepository) {
+				repo.On("GetById", mock.Anything, "grocery-uuid", "user-uuid", []string{}).
+					Return(models.GroceryItem{}, fmt.Errorf("repository lookup: %w", apperrors.ErrGroceryItemNotFound))
+			},
+			call: func(service *GroceryListService) utils.HTTPResponse {
+				return service.GetGroceryById(context.Background(), "grocery-uuid", "user-uuid")
+			},
+		},
+		{
+			name: "Update",
+			setup: func(repo *MockGroceryRepository) {
+				repo.On("UpdateGrocery", "grocery-uuid", "user-uuid", dto.UpdateGroceryRequest{Price: new(int)}, mock.Anything).
+					Return(fmt.Errorf("repository update: %w", apperrors.ErrGroceryItemNotFound))
+			},
+			call: func(service *GroceryListService) utils.HTTPResponse {
+				return service.UpdateGrocery("grocery-uuid", "user-uuid", dto.UpdateGroceryRequest{Price: new(int)}, nil)
+			},
+		},
+		{
+			name: "Delete",
+			setup: func(repo *MockGroceryRepository) {
+				repo.On("DeleteGrocery", "grocery-uuid", "user-uuid", mock.Anything).
+					Return(fmt.Errorf("repository delete: %w", apperrors.ErrGroceryItemNotFound))
+			},
+			call: func(service *GroceryListService) utils.HTTPResponse {
+				return service.DeleteGrocery("grocery-uuid", "user-uuid", nil)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := new(MockGroceryRepository)
+			tt.setup(repo)
+
+			resp := tt.call(&GroceryListService{GroceryRepo: repo})
+
+			assert.Equal(t, 404, resp.Status)
+			assert.Equal(t, apperrors.ErrGroceryItemNotFound.Error(), resp.Msg)
+			repo.AssertExpectations(t)
+		})
+	}
 }
 
 func TestDeleteGrocery_Failure(t *testing.T) {

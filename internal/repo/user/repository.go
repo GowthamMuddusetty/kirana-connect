@@ -3,6 +3,7 @@ package user
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -84,7 +85,7 @@ func (repo *UserRepository) GetById(ctx context.Context, userID string) (models.
 
 	var u models.User
 	err := repo.DB.QueryRowContext(ctx, query, userID).Scan(&u.ID, &u.Name, &u.Email, &u.Phone, &u.CreatedAt, &u.UpdatedAt)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		return models.User{}, fmt.Errorf("user not found for id: %s", userID)
 	}
 	if err != nil {
@@ -121,7 +122,7 @@ func (repo *UserRepository) GetByEmail(email string, tx *sql.Tx) (models.User, e
 		&user.UpdatedAt,
 	)
 
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		return models.User{}, fmt.Errorf("user not found")
 	}
 

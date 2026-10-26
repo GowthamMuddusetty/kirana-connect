@@ -3,8 +3,10 @@ package grocerylist
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 
+	"github.com/GowthamMuddusetty/grocery_shop/internal/apperrors"
 	"github.com/GowthamMuddusetty/grocery_shop/internal/dto"
 	grocerylist "github.com/GowthamMuddusetty/grocery_shop/internal/repo/grocery_list"
 	"github.com/GowthamMuddusetty/grocery_shop/pkg/logger"
@@ -38,9 +40,9 @@ func (service *GroceryListService) GetGroceryById(ctx context.Context, groceryID
 	if err != nil {
 		logger.Logger.Errorf("failed to get grocery by ID: %v", err)
 
-		if err.Error() == "grocery item not found" {
+		if errors.Is(err, apperrors.ErrGroceryItemNotFound) {
 			return utils.HTTPResponse{
-				Msg:        err.Error(),
+				Msg:        apperrors.ErrGroceryItemNotFound.Error(),
 				Status:     404,
 				Data:       nil,
 				TotalCount: 0,
@@ -68,9 +70,9 @@ func (service *GroceryListService) UpdateGrocery(groceryID string, userID string
 	if err != nil {
 		logger.Logger.Errorf("failed to update grocery: %v", err)
 
-		if err.Error() == "grocery item not found" {
+		if errors.Is(err, apperrors.ErrGroceryItemNotFound) {
 			return utils.HTTPResponse{
-				Msg:        err.Error(),
+				Msg:        apperrors.ErrGroceryItemNotFound.Error(),
 				Status:     404,
 				Data:       nil,
 				TotalCount: 0,
@@ -98,9 +100,9 @@ func (service *GroceryListService) DeleteGrocery(groceryID string, userID string
 	if err != nil {
 		logger.Logger.Errorf("failed to delete grocery: %v", err)
 
-		if err.Error() == "grocery item not found" {
+		if errors.Is(err, apperrors.ErrGroceryItemNotFound) {
 			return utils.HTTPResponse{
-				Msg:        err.Error(),
+				Msg:        apperrors.ErrGroceryItemNotFound.Error(),
 				Status:     404,
 				Data:       nil,
 				TotalCount: 0,

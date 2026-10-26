@@ -3,10 +3,12 @@ package grocerylist
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
+	"github.com/GowthamMuddusetty/grocery_shop/internal/apperrors"
 	"github.com/GowthamMuddusetty/grocery_shop/internal/dto"
 	"github.com/GowthamMuddusetty/grocery_shop/internal/models"
 	"github.com/GowthamMuddusetty/grocery_shop/pkg/logger"
@@ -117,8 +119,8 @@ func (repo *GroceryRepository) GetById(ctx context.Context, groceryId string, us
 		&groceryItem.Price,
 		&userIDBytes,
 	)
-	if err == sql.ErrNoRows {
-		return models.GroceryItem{}, fmt.Errorf("grocery item not found")
+	if errors.Is(err, sql.ErrNoRows) {
+		return models.GroceryItem{}, apperrors.ErrGroceryItemNotFound
 	}
 	if err != nil {
 		return models.GroceryItem{}, fmt.Errorf("failed to fetch record: %w", err)
@@ -176,7 +178,7 @@ func (repo *GroceryRepository) UpdateGrocery(groceryId string, userID string, pa
 	}
 
 	if rows != 1 {
-		return fmt.Errorf("grocery item not found")
+		return apperrors.ErrGroceryItemNotFound
 	}
 
 	return nil
@@ -200,7 +202,7 @@ func (repo *GroceryRepository) DeleteGrocery(groceryId string, userID string, tx
 	}
 
 	if rows != 1 {
-		return fmt.Errorf("grocery item not found")
+		return apperrors.ErrGroceryItemNotFound
 	}
 
 	return nil
