@@ -2,6 +2,7 @@ package handler
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"encoding/json"
 	"net/http"
@@ -32,13 +33,13 @@ func (m *MockGroceryService) AddGrocery(item dto.CreateGroceryRequest, userID st
 	return args.Get(0).(utils.HTTPResponse)
 }
 
-func (m *MockGroceryService) GetGroceryList(userID string, tx *sql.Tx) utils.HTTPResponse {
-	args := m.Called(userID, tx)
+func (m *MockGroceryService) GetGroceryList(ctx context.Context, userID string) utils.HTTPResponse {
+	args := m.Called(ctx, userID)
 	return args.Get(0).(utils.HTTPResponse)
 }
 
-func (m *MockGroceryService) GetGroceryById(id string, userID string, tx *sql.Tx) utils.HTTPResponse {
-	args := m.Called(id, userID, tx)
+func (m *MockGroceryService) GetGroceryById(ctx context.Context, id string, userID string) utils.HTTPResponse {
+	args := m.Called(ctx, id, userID)
 	return args.Get(0).(utils.HTTPResponse)
 }
 
@@ -84,9 +85,7 @@ func TestGroceryHandler(t *testing.T) {
 			method: "GET",
 			url:    "/grocery/list?user_id=another-user",
 			setupMock: func(m *MockGroceryService, md sqlmock.Sqlmock) {
-				md.ExpectBegin()
-				md.ExpectCommit()
-				m.On("GetGroceryList", validUserID, mock.Anything).Return(utils.HTTPResponse{
+				m.On("GetGroceryList", mock.Anything, validUserID).Return(utils.HTTPResponse{
 					Status: 200,
 					Msg:    "own grocery list",
 					Data:   []string{"own item"},
@@ -100,8 +99,7 @@ func TestGroceryHandler(t *testing.T) {
 			method: "GET",
 			url:    "/grocery/" + validItemID,
 			setupMock: func(m *MockGroceryService, md sqlmock.Sqlmock) {
-				md.ExpectBegin()
-				m.On("GetGroceryById", validItemID, validUserID, mock.Anything).Return(utils.HTTPResponse{Status: 200, Msg: "found"})
+				m.On("GetGroceryById", mock.Anything, validItemID, validUserID).Return(utils.HTTPResponse{Status: 200, Msg: "found"})
 			},
 			expectedStatus: 200,
 			expectedBody:   "found",
@@ -164,6 +162,7 @@ func TestGroceryHandler(t *testing.T) {
 
 			assert.Equal(t, tt.expectedStatus, w.Code)
 			assert.Contains(t, w.Body.String(), tt.expectedBody)
+			assert.NoError(t, mockDB.ExpectationsWereMet())
 		})
 	}
 }

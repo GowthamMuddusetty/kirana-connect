@@ -1,6 +1,7 @@
 package grocerylist
 
 import (
+	"context"
 	"fmt"
 	"regexp"
 	"testing"
@@ -66,13 +67,11 @@ func TestGroceryRepository_GetById(t *testing.T) {
 		rows := sqlmock.NewRows([]string{"id", "item_name", "quantity", "category", "added_date", "price", "user_id"}).
 			AddRow([]byte(groceryID), "Milk", 2, "Dairy", time.Now(), 60, []byte(userID))
 
-		mock.ExpectBegin()
 		mock.ExpectQuery(regexp.QuoteMeta("SELECT")).
 			WithArgs(groceryID, userID).
 			WillReturnRows(rows)
 
-		tx, _ := db.Begin()
-		item, err := repo.GetById(groceryID, userID, []string{}, tx)
+		item, err := repo.GetById(context.Background(), groceryID, userID, []string{})
 
 		assert.NoError(t, err)
 		assert.Equal(t, "Milk", item.ItemName)
@@ -80,13 +79,11 @@ func TestGroceryRepository_GetById(t *testing.T) {
 	})
 
 	t.Run("Not Found For Different User", func(t *testing.T) {
-		mock.ExpectBegin()
 		mock.ExpectQuery(regexp.QuoteMeta("SELECT * FROM grocery_list WHERE id = UUID_TO_BIN(?) AND user_id = UUID_TO_BIN(?)")).
 			WithArgs(groceryID, userID).
 			WillReturnRows(sqlmock.NewRows([]string{"id", "item_name", "quantity", "category", "added_date", "price", "user_id"}))
 
-		tx, _ := db.Begin()
-		_, err := repo.GetById(groceryID, userID, []string{}, tx)
+		_, err := repo.GetById(context.Background(), groceryID, userID, []string{})
 
 		assert.EqualError(t, err, "grocery item not found")
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -103,13 +100,11 @@ func TestGroceryRepository_GetAllByUser(t *testing.T) {
 	rows := sqlmock.NewRows([]string{"id", "item_name", "quantity", "category", "added_date", "price", "user_id"}).
 		AddRow(ownedItemID, "Milk", 2, "Dairy", time.Now(), 60, ownedUserID)
 
-	mock.ExpectBegin()
 	mock.ExpectQuery(regexp.QuoteMeta("SELECT * FROM grocery_list WHERE user_id = UUID_TO_BIN(?)")).
 		WithArgs(userID).
 		WillReturnRows(rows)
 
-	tx, _ := db.Begin()
-	items, err := repo.GetAll(userID, utils.GROCERY, nil, tx)
+	items, err := repo.GetAll(context.Background(), userID, utils.GROCERY, nil)
 
 	assert.NoError(t, err)
 	assert.Len(t, items, 1)

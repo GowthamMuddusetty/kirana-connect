@@ -2,6 +2,7 @@ package handler
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"encoding/json"
 	"net/http"
@@ -38,12 +39,12 @@ func (m *MockUserService) CreateUser(p dto.CreateUserRequest, tx *sql.Tx) utils.
 	args := m.Called(p, tx)
 	return args.Get(0).(utils.HTTPResponse)
 }
-func (m *MockUserService) GetAllUsers(tx *sql.Tx) utils.HTTPResponse {
-	args := m.Called(tx)
+func (m *MockUserService) GetAllUsers(ctx context.Context) utils.HTTPResponse {
+	args := m.Called(ctx)
 	return args.Get(0).(utils.HTTPResponse)
 }
-func (m *MockUserService) GetUserById(id string, tx *sql.Tx) utils.HTTPResponse {
-	args := m.Called(id, tx)
+func (m *MockUserService) GetUserById(ctx context.Context, id string) utils.HTTPResponse {
+	args := m.Called(ctx, id)
 	return args.Get(0).(utils.HTTPResponse)
 }
 func (m *MockUserService) UpdateUser(id string, p dto.UpdateUserRequest, tx *sql.Tx) utils.HTTPResponse {
@@ -85,24 +86,30 @@ func TestUserHandler(t *testing.T) {
 			expectedBody:   "success",
 		},
 		{
-			name:    "Create User - Validation Error",
-			method:  "POST",
-			url:     "/user/add",
-			payload: dto.CreateUserRequest{Name: "John"}, // Missing required fields
-			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
-				md.ExpectBegin()
-				md.ExpectRollback()
-			},
+			name:           "Create User - Validation Error",
+			method:         "POST",
+			url:            "/user/add",
+			payload:        dto.CreateUserRequest{Name: "John"}, // Missing required fields
+			setupMock:      func(m *MockUserService, md sqlmock.Sqlmock) {},
 			expectedStatus: 400,
 			expectedBody:   "required",
+		},
+		{
+			name:   "Get All Users - Success",
+			method: "GET",
+			url:    "/user/list",
+			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
+				m.On("GetAllUsers", mock.Anything).Return(utils.HTTPResponse{Status: 200, Msg: "users"})
+			},
+			expectedStatus: 200,
+			expectedBody:   "users",
 		},
 		{
 			name:   "Get User By ID - Success",
 			method: "GET",
 			url:    "/user/me",
 			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
-				md.ExpectBegin()
-				m.On("GetUserById", validID, mock.Anything).Return(utils.HTTPResponse{Status: 200, Msg: "found"})
+				m.On("GetUserById", mock.Anything, validID).Return(utils.HTTPResponse{Status: 200, Msg: "found"})
 			},
 			expectedStatus: 200,
 			expectedBody:   "found",
@@ -151,6 +158,7 @@ func TestUserHandler(t *testing.T) {
 			user := r.Group("/user")
 			user.Use(mockAuthMiddleware(validID))
 			{
+				user.GET("/list", h.GetAllUsers)
 				user.GET("/me", h.GetUserByID)
 				user.PATCH("/me", h.UpdateUser)
 				user.DELETE("/me", h.DeleteUser)
@@ -166,6 +174,7 @@ func TestUserHandler(t *testing.T) {
 
 			assert.Equal(t, tt.expectedStatus, w.Code)
 			assert.Contains(t, w.Body.String(), tt.expectedBody)
+			assert.NoError(t, mockDB.ExpectationsWereMet())
 		})
 	}
 }
@@ -208,8 +217,6 @@ func TestLoginHandler(t *testing.T) {
 				Email: "john@example.com",
 			},
 			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
-				md.ExpectBegin()
-				md.ExpectRollback()
 			},
 			expectedStatus: 400,
 			expectedBody:   "required",
@@ -240,6 +247,7 @@ func TestLoginHandler(t *testing.T) {
 
 			assert.Equal(t, tt.expectedStatus, w.Code)
 			assert.Contains(t, w.Body.String(), tt.expectedBody)
+			assert.NoError(t, mockDB.ExpectationsWereMet())
 
 			ms.AssertExpectations(t)
 		})
