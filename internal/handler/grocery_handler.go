@@ -44,7 +44,11 @@ func (h *GroceryHandler) AddGrocery(c *gin.Context) {
 		return
 	}
 
-	tx := infra.BeginTransaction(c)
+	tx, err := infra.BeginTransaction(c)
+	if err != nil {
+		respondWithTransactionError(c, err)
+		return
+	}
 	defer infra.Recover(c, tx)
 
 	resp := h.service.AddGrocery(req, userIDStr, tx)
@@ -143,7 +147,11 @@ func (h *GroceryHandler) UpdateGrocery(c *gin.Context) {
 		return
 	}
 
-	tx := infra.BeginTransaction(c)
+	tx, err := infra.BeginTransaction(c)
+	if err != nil {
+		respondWithTransactionError(c, err)
+		return
+	}
 	defer infra.Recover(c, tx)
 
 	resp := h.service.UpdateGrocery(id, userIDStr, req, tx)
@@ -177,7 +185,11 @@ func (h *GroceryHandler) DeleteGrocery(c *gin.Context) {
 		return
 	}
 
-	tx := infra.BeginTransaction(c)
+	tx, err := infra.BeginTransaction(c)
+	if err != nil {
+		respondWithTransactionError(c, err)
+		return
+	}
 	defer infra.Recover(c, tx)
 
 	resp := h.service.DeleteGrocery(id, userIDStr, tx)

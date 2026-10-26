@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -86,6 +87,19 @@ func TestUserHandler(t *testing.T) {
 			expectedBody:   "success",
 		},
 		{
+			name:   "Create User - Transaction Start Failure",
+			method: "POST",
+			url:    "/user/add",
+			payload: dto.CreateUserRequest{
+				Name: "John", Email: "john@example.com", Phone: "1234567890", Password: "password123",
+			},
+			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
+				md.ExpectBegin().WillReturnError(errors.New("database unavailable"))
+			},
+			expectedStatus: http.StatusInternalServerError,
+			expectedBody:   "internal server error",
+		},
+		{
 			name:           "Create User - Validation Error",
 			method:         "POST",
 			url:            "/user/add",
@@ -147,6 +161,17 @@ func TestUserHandler(t *testing.T) {
 			expectedBody:   "updated",
 		},
 		{
+			name:    "Update User - Transaction Start Failure",
+			method:  "PATCH",
+			url:     "/user/me",
+			payload: dto.UpdateUserRequest{Name: &updatedName},
+			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
+				md.ExpectBegin().WillReturnError(errors.New("database unavailable"))
+			},
+			expectedStatus: http.StatusInternalServerError,
+			expectedBody:   "internal server error",
+		},
+		{
 			name:   "Delete User - Success",
 			method: "DELETE",
 			url:    "/user/me",
@@ -157,6 +182,16 @@ func TestUserHandler(t *testing.T) {
 			},
 			expectedStatus: 200,
 			expectedBody:   "deleted",
+		},
+		{
+			name:   "Delete User - Transaction Start Failure",
+			method: "DELETE",
+			url:    "/user/me",
+			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
+				md.ExpectBegin().WillReturnError(errors.New("database unavailable"))
+			},
+			expectedStatus: http.StatusInternalServerError,
+			expectedBody:   "internal server error",
 		},
 	}
 
@@ -193,6 +228,10 @@ func TestUserHandler(t *testing.T) {
 
 			assert.Equal(t, tt.expectedStatus, w.Code)
 			assert.Contains(t, w.Body.String(), tt.expectedBody)
+			if tt.expectedStatus == http.StatusInternalServerError && tt.expectedBody == "internal server error" {
+				assert.NotContains(t, w.Body.String(), "database unavailable")
+			}
+			ms.AssertExpectations(t)
 			assert.NoError(t, mockDB.ExpectationsWereMet())
 		})
 	}
@@ -229,6 +268,18 @@ func TestLoginHandler(t *testing.T) {
 			},
 			expectedStatus: 200,
 			expectedBody:   "login successful",
+		},
+		{
+			name: "Login - Transaction Start Failure",
+			payload: dto.LoginRequest{
+				Email:    "john@example.com",
+				Password: "password123",
+			},
+			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
+				md.ExpectBegin().WillReturnError(errors.New("database unavailable"))
+			},
+			expectedStatus: http.StatusInternalServerError,
+			expectedBody:   "internal server error",
 		},
 		{
 			name: "Login - Invalid Request",

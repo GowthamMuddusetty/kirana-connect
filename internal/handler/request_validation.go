@@ -6,10 +6,19 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/GowthamMuddusetty/grocery_shop/pkg/logger"
 	"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
 )
+
+func respondWithTransactionError(c *gin.Context, err error) {
+	logger.Logger.Errorf("failed to begin transaction: %v", err)
+	c.JSON(http.StatusInternalServerError, utils.HTTPResponse{
+		Msg:    "internal server error",
+		Status: http.StatusInternalServerError,
+	})
+}
 
 func respondWithBindingError(c *gin.Context, err error) {
 	message := "invalid request body"
