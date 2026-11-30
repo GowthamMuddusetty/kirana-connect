@@ -12,6 +12,7 @@ import (
 	"github.com/GowthamMuddusetty/grocery_shop/internal/dto"
 	"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestGroceryRepository_Insert(t *testing.T) {
@@ -102,14 +103,16 @@ func TestGroceryRepository_GetAllByUser(t *testing.T) {
 	rows := sqlmock.NewRows([]string{"id", "item_name", "quantity", "category", "added_date", "price", "user_id"}).
 		AddRow(ownedItemID, "Milk", 2, "Dairy", time.Now(), 60, ownedUserID)
 
-	mock.ExpectQuery(regexp.QuoteMeta("SELECT * FROM grocery_list WHERE user_id = UUID_TO_BIN(?)")).
+	mock.ExpectQuery(regexp.QuoteMeta(
+		"SELECT id, item_name, quantity, category, added_date, price, user_id FROM grocery_list WHERE user_id = UUID_TO_BIN(?)",
+	)).
 		WithArgs(userID).
 		WillReturnRows(rows)
 
 	items, err := repo.GetAll(context.Background(), userID, utils.GROCERY, nil)
 
-	assert.NoError(t, err)
-	assert.Len(t, items, 1)
+	require.NoError(t, err)
+	require.Len(t, items, 1)
 	assert.Equal(t, "Milk", items[0].ItemName)
 	assert.Equal(t, userID, items[0].UserID)
 	assert.NoError(t, mock.ExpectationsWereMet())

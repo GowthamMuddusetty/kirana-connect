@@ -9,11 +9,13 @@
     docker exec -it mysql /bin/bash
 
     # Step 2: Connect to the MySQL server from inside the container
-    mysql -h 127.0.0.1 -P 3306 -u root -p grocery
+    mysql -h 127.0.0.1 -P 3306 -u bhavs -p kirana
+                    or
+    mysql -u bhavs -p
 
 Password:
 
-    root
+    {DB_PASSWORD}
 
 # 🚀 Running MySQL with Docker Compose
 The application requires a MySQL database. A docker-compose.yml file is already provided.

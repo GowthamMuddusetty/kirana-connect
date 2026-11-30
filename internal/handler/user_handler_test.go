@@ -31,14 +31,24 @@ type MockUserService struct {
 	mock.Mock
 }
 
-func (m *MockUserService) Login(payload dto.LoginRequest, tx *sql.Tx) utils.HTTPResponse {
-	args := m.Called(payload, tx)
+func (m *MockUserService) Login(ctx context.Context, payload dto.LoginRequest) utils.HTTPResponse {
+	args := m.Called(ctx, payload)
 	return args.Get(0).(utils.HTTPResponse)
 }
 
-func (m *MockUserService) CreateUser(p dto.CreateUserRequest, tx *sql.Tx) utils.HTTPResponse {
-	args := m.Called(p, tx)
-	return args.Get(0).(utils.HTTPResponse)
+func (m *MockUserService) Register(ctx context.Context, p dto.CreateUserRequest) error {
+	args := m.Called(ctx, p)
+	return args.Error(0)
+}
+
+func (m *MockUserService) Refresh(ctx context.Context, p dto.RefreshTokenRequest) (dto.LoginResponse, error) {
+	args := m.Called(ctx, p)
+	return args.Get(0).(dto.LoginResponse), args.Error(1)
+}
+
+func (m *MockUserService) Logout(ctx context.Context, p dto.LogoutRequest) error {
+	args := m.Called(ctx, p)
+	return args.Error(0)
 }
 func (m *MockUserService) GetAllUsers(ctx context.Context) utils.HTTPResponse {
 	args := m.Called(ctx)
@@ -75,43 +85,39 @@ func TestUserHandler(t *testing.T) {
 		{
 			name:   "Create User - Success",
 			method: "POST",
-			url:    "/user/add",
+			url:    "/auth/register",
 			payload: dto.CreateUserRequest{
 				Name: "John", Email: "john@example.com", Phone: "1234567890", Password: "password123",
 			},
 			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
-				md.ExpectBegin()
-				md.ExpectCommit()
-				m.On("CreateUser", mock.Anything, mock.Anything).Return(utils.HTTPResponse{Status: 201, Msg: "success"})
+				m.On("Register", mock.Anything, mock.Anything).Return(nil)
 			},
 			expectedStatus: 201,
 			expectedBody:   "success",
 		},
 		{
-			name:   "Create User - Commit Failure",
+			name:   "Create User - Service Commit Failure",
 			method: "POST",
-			url:    "/user/add",
+			url:    "/auth/register",
 			payload: dto.CreateUserRequest{
 				Name: "John", Email: "john@example.com", Phone: "1234567890", Password: "password123",
 			},
 			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
-				md.ExpectBegin()
-				md.ExpectCommit().WillReturnError(errors.New("database commit details"))
-				m.On("CreateUser", mock.Anything, mock.Anything).Return(utils.HTTPResponse{Status: http.StatusCreated, Msg: "created"})
+				m.On("Register", mock.Anything, mock.Anything).Return(errors.New("database commit details"))
 			},
 			expectedStatus: http.StatusInternalServerError,
 			expectedBody:   "internal server error",
 			unexpectedBody: []string{"database commit details", "created"},
 		},
 		{
-			name:   "Create User - Transaction Start Failure",
+			name:   "Create User - Service Transaction Start Failure",
 			method: "POST",
-			url:    "/user/add",
+			url:    "/auth/register",
 			payload: dto.CreateUserRequest{
 				Name: "John", Email: "john@example.com", Phone: "1234567890", Password: "password123",
 			},
 			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
-				md.ExpectBegin().WillReturnError(errors.New("database unavailable"))
+				m.On("Register", mock.Anything, mock.Anything).Return(errors.New("database unavailable"))
 			},
 			expectedStatus: http.StatusInternalServerError,
 			expectedBody:   "internal server error",
@@ -120,7 +126,7 @@ func TestUserHandler(t *testing.T) {
 		{
 			name:           "Create User - Validation Error",
 			method:         "POST",
-			url:            "/user/add",
+			url:            "/auth/register",
 			payload:        dto.CreateUserRequest{Name: "John"}, // Missing required fields
 			setupMock:      func(m *MockUserService, md sqlmock.Sqlmock) {},
 			expectedStatus: 400,
@@ -129,7 +135,7 @@ func TestUserHandler(t *testing.T) {
 		{
 			name:           "Create User - Rejects Whitespace Name",
 			method:         "POST",
-			url:            "/user/add",
+			url:            "/auth/register",
 			payload:        dto.CreateUserRequest{Name: " \t ", Email: "john@example.com", Phone: "1234567890", Password: "password123"},
 			setupMock:      func(m *MockUserService, md sqlmock.Sqlmock) {},
 			expectedStatus: 400,
@@ -227,7 +233,7 @@ func TestUserHandler(t *testing.T) {
 			h := &UserHandler{service: ms}
 
 			r := gin.Default()
-			r.POST("/user/add", h.CreateUser)
+			r.POST("/auth/register", h.Register)
 
 			user := r.Group("/user")
 			user.Use(mockAuthMiddleware(validID))
@@ -275,15 +281,13 @@ func TestLoginHandler(t *testing.T) {
 				Password: "password123",
 			},
 			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
-				md.ExpectBegin()
-				md.ExpectCommit()
-
 				m.On("Login", mock.Anything, mock.Anything).
 					Return(utils.HTTPResponse{
 						Status: 200,
 						Msg:    "login successful",
 						Data: dto.LoginResponse{
-							Token: "dummy-jwt-token",
+							AccessToken:  "dummy-jwt-token",
+							RefreshToken: "dummy-refresh-token",
 						},
 					})
 			},
@@ -291,13 +295,13 @@ func TestLoginHandler(t *testing.T) {
 			expectedBody:   "login successful",
 		},
 		{
-			name: "Login - Transaction Start Failure",
+			name: "Login - Service Failure",
 			payload: dto.LoginRequest{
 				Email:    "john@example.com",
 				Password: "password123",
 			},
 			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
-				md.ExpectBegin().WillReturnError(errors.New("database unavailable"))
+				m.On("Login", mock.Anything, mock.Anything).Return(utils.HTTPResponse{Status: http.StatusInternalServerError, Msg: "internal server error"})
 			},
 			expectedStatus: http.StatusInternalServerError,
 			expectedBody:   "internal server error",
@@ -349,6 +353,10 @@ func TestLoginHandler(t *testing.T) {
 
 			assert.Equal(t, tt.expectedStatus, w.Code)
 			assert.Contains(t, w.Body.String(), tt.expectedBody)
+			if tt.name == "Login - Success" {
+				assert.Contains(t, w.Body.String(), `"access_token":"dummy-jwt-token"`)
+				assert.Contains(t, w.Body.String(), `"refresh_token":"dummy-refresh-token"`)
+			}
 			if tt.unexpectedBody != "" {
 				assert.NotContains(t, w.Body.String(), tt.unexpectedBody)
 			}

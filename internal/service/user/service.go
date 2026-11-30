@@ -6,24 +6,48 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/GowthamMuddusetty/grocery_shop/internal/apperrors"
+	"github.com/GowthamMuddusetty/grocery_shop/internal/config"
 	"github.com/GowthamMuddusetty/grocery_shop/internal/dto"
+	"github.com/GowthamMuddusetty/grocery_shop/internal/infra"
+	"github.com/GowthamMuddusetty/grocery_shop/internal/models"
+	refreshtokenrepo "github.com/GowthamMuddusetty/grocery_shop/internal/repo/refresh_token"
+	sessionrepo "github.com/GowthamMuddusetty/grocery_shop/internal/repo/session"
 	userrepo "github.com/GowthamMuddusetty/grocery_shop/internal/repo/user"
 	"github.com/GowthamMuddusetty/grocery_shop/pkg/jwt"
 	"github.com/GowthamMuddusetty/grocery_shop/pkg/logger"
 	"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
+	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 )
 
 const internalServerErrorMessage = "internal server error"
 
 type UserService struct {
-	UserRepo userrepo.RepositoryInterface
+	UserRepo         userrepo.RepositoryInterface
+	refreshTokenRepo refreshtokenrepo.RepositoryInterface
+	sessionRepo      sessionrepo.RepositoryInterface
+	txManager        *infra.TransactionManager
 }
 
-func (s *UserService) Login(payload dto.LoginRequest, tx *sql.Tx) utils.HTTPResponse {
-	user, err := s.UserRepo.GetByEmail(payload.Email, tx)
+func NewUserService(
+	repo userrepo.RepositoryInterface,
+	refreshTokenRepo refreshtokenrepo.RepositoryInterface,
+	sessionRepo sessionrepo.RepositoryInterface,
+	txManager *infra.TransactionManager,
+) *UserService {
+	return &UserService{
+		UserRepo:         repo,
+		refreshTokenRepo: refreshTokenRepo,
+		sessionRepo:      sessionRepo,
+		txManager:        txManager,
+	}
+}
+
+func (s *UserService) Login(ctx context.Context, payload dto.LoginRequest) utils.HTTPResponse {
+	user, err := s.UserRepo.GetByEmail(ctx, payload.Email)
 	if err != nil {
 		logger.Logger.Errorf("failed to get user: %v", err)
 		return utils.HTTPResponse{
@@ -43,9 +67,57 @@ func (s *UserService) Login(payload dto.LoginRequest, tx *sql.Tx) utils.HTTPResp
 		}
 	}
 
-	token, err := jwt.GenerateToken(user.ID, user.Email)
+	if user.Status != models.UserStatusActive {
+		return utils.HTTPResponse{
+			Status: http.StatusForbidden,
+			Msg:    "Your account is inactive",
+		}
+	}
+
+	accessToken, err := jwt.GenerateAccessToken(user.ID, user.Email)
 	if err != nil {
-		logger.Logger.Errorf("failed to generate token: %v", err)
+		return utils.HTTPResponse{
+			Status: http.StatusInternalServerError,
+			Msg:    internalServerErrorMessage,
+		}
+	}
+
+	refreshToken, err := jwt.GenerateRefreshToken()
+	if err != nil {
+		return utils.HTTPResponse{
+			Status: http.StatusInternalServerError,
+			Msg:    internalServerErrorMessage,
+		}
+	}
+
+	expiry, err := time.ParseDuration(config.Config.JWTRefreshExpiry)
+	if err != nil || expiry <= 0 {
+		return utils.HTTPResponse{
+			Status: http.StatusInternalServerError,
+			Msg:    internalServerErrorMessage,
+		}
+	}
+
+	sessionID := uuid.NewString()
+
+	err = s.txManager.WithinTransaction(ctx, func(tx *sql.Tx) error {
+		if err := s.sessionRepo.Create(ctx, tx, models.Session{
+			ID:     sessionID,
+			UserID: user.ID,
+		}); err != nil {
+			return err
+		}
+
+		return s.refreshTokenRepo.CreateWithTx(ctx, tx, models.RefreshToken{
+			UserID:    user.ID,
+			SessionID: sessionID,
+			TokenHash: jwt.HashRefreshToken(refreshToken),
+			ExpiresAt: time.Now().Add(expiry),
+		})
+	})
+	if err != nil {
+		logger.Logger.Errorf("failed to create login session: %v", err)
+
 		return utils.HTTPResponse{
 			Status: http.StatusInternalServerError,
 			Msg:    internalServerErrorMessage,
@@ -53,31 +125,20 @@ func (s *UserService) Login(payload dto.LoginRequest, tx *sql.Tx) utils.HTTPResp
 	}
 
 	return utils.HTTPResponse{
-		Status:     http.StatusOK,
-		Msg:        "login successful",
-		Data:       dto.LoginResponse{Token: token},
-		TotalCount: 1,
+		Status: http.StatusOK,
+		Msg:    "login successful",
+		Data: dto.LoginResponse{
+			AccessToken:  accessToken,
+			RefreshToken: refreshToken,
+		},
 	}
 }
 
-func (s *UserService) CreateUser(payload dto.CreateUserRequest, tx *sql.Tx) utils.HTTPResponse {
-	newUser, err := s.UserRepo.Insert(payload, tx)
-	if err != nil {
-		logger.Logger.Errorf("failed to create user: %v", err)
-		return utils.HTTPResponse{
-			Msg:        internalServerErrorMessage,
-			Status:     http.StatusInternalServerError,
-			Data:       nil,
-			TotalCount: 0,
-		}
-	}
-
-	return utils.HTTPResponse{
-		Msg:        "user created successfully",
-		Status:     http.StatusCreated,
-		Data:       newUser,
-		TotalCount: 1,
-	}
+func (s *UserService) Register(ctx context.Context, req dto.CreateUserRequest) error {
+	return s.txManager.WithinTransaction(ctx, func(tx *sql.Tx) error {
+		_, err := s.UserRepo.Insert(req, tx)
+		return err
+	})
 }
 
 func (s *UserService) GetAllUsers(ctx context.Context) utils.HTTPResponse {
@@ -167,4 +228,184 @@ func (s *UserService) DeleteUser(userID string, tx *sql.Tx) utils.HTTPResponse {
 		Data:       nil,
 		TotalCount: 0,
 	}
+}
+
+func (s *UserService) Refresh(
+	ctx context.Context,
+	req dto.RefreshTokenRequest,
+) (dto.LoginResponse, error) {
+	// 1. Hash the received refresh token to look it up.
+	tokenHash := jwt.HashRefreshToken(req.RefreshToken)
+
+	token, err := s.refreshTokenRepo.GetByHash(ctx, tokenHash)
+	if errors.Is(err, sql.ErrNoRows) {
+		return dto.LoginResponse{}, apperrors.ErrInvalidRefreshToken
+	}
+
+	if err != nil {
+		return dto.LoginResponse{}, err
+	}
+
+	// 2. If an already rotated token is used again, treat it as suspicious activity.
+	// Revoke all refresh tokens belonging to that session
+	if token.RevokedAt != nil {
+		if err := s.revokeSessionOnReuse(ctx, token); err != nil {
+			return dto.LoginResponse{}, err
+		}
+
+		return dto.LoginResponse{}, apperrors.ErrInvalidRefreshToken
+	}
+
+	// if token is expired, return an error
+	if !token.ExpiresAt.After(time.Now()) {
+		return dto.LoginResponse{}, apperrors.ErrInvalidRefreshToken
+	}
+
+	// 3. Find the user and check that the account is active.
+	user, err := s.UserRepo.GetById(ctx, token.UserID)
+	if err != nil {
+		return dto.LoginResponse{}, err
+	}
+
+	if user.Status != models.UserStatusActive {
+		return dto.LoginResponse{}, apperrors.ErrInvalidRefreshToken
+	}
+
+	// 4. Generate a new access token and refresh token.
+	accessToken, err := jwt.GenerateAccessToken(user.ID, user.Email)
+	if err != nil {
+		return dto.LoginResponse{}, err
+	}
+
+	refreshToken, err := jwt.GenerateRefreshToken()
+	if err != nil {
+		return dto.LoginResponse{}, err
+	}
+
+	// 5. Read and validate the refresh token expiry duration.
+	expiry, err := time.ParseDuration(config.Config.JWTRefreshExpiry)
+	if err != nil || expiry <= 0 {
+		return dto.LoginResponse{}, errors.New("invalid refresh token expiry")
+	}
+
+	// 6. In one transaction, revoke the old token and save the new one.
+	err = s.txManager.WithinTransaction(ctx, func(tx *sql.Tx) error {
+		// Lock the session to prevent concurrent modifications.
+		session, err := s.sessionRepo.GetByIDForUpdate(
+			ctx, tx, token.SessionID,
+		)
+		if err != nil {
+			return err
+		}
+
+		// Reject revoked sessions or mismatched session owners.
+		if session.RevokedAt != nil || session.UserID != token.UserID {
+			return apperrors.ErrInvalidRefreshToken
+		}
+
+		revoked, err := s.refreshTokenRepo.RevokeForRotation(ctx, tx, tokenHash)
+		if err != nil {
+			return err
+		}
+
+		if !revoked {
+			return apperrors.ErrInvalidRefreshToken
+		}
+
+		return s.refreshTokenRepo.CreateWithTx(ctx, tx, models.RefreshToken{
+			UserID:    user.ID,
+			SessionID: token.SessionID,
+			TokenHash: jwt.HashRefreshToken(refreshToken),
+			ExpiresAt: time.Now().Add(expiry),
+		})
+	})
+
+	if err != nil {
+		if errors.Is(err, apperrors.ErrInvalidRefreshToken) {
+			latestToken, lookupErr := s.refreshTokenRepo.GetByHash(ctx, tokenHash)
+			if lookupErr != nil {
+				return dto.LoginResponse{}, lookupErr
+			}
+
+			if revokeErr := s.revokeSessionOnReuse(ctx, latestToken); revokeErr != nil {
+				return dto.LoginResponse{}, revokeErr
+			}
+		}
+
+		return dto.LoginResponse{}, err
+	}
+
+	return dto.LoginResponse{
+		AccessToken:  accessToken,
+		RefreshToken: refreshToken,
+	}, nil
+}
+
+func (s *UserService) Logout(
+	ctx context.Context,
+	req dto.LogoutRequest,
+) error {
+	tokenHash := jwt.HashRefreshToken(req.RefreshToken)
+
+	token, err := s.refreshTokenRepo.GetByHash(ctx, tokenHash)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+
+	return s.txManager.WithinTransaction(ctx, func(tx *sql.Tx) error {
+		// Lock the session to prevent concurrent token rotation.
+		_, err := s.sessionRepo.GetByIDForUpdate(
+			ctx, tx, token.SessionID,
+		)
+		if err != nil {
+			return err
+		}
+
+		// Revoke the login session.
+		if err := s.sessionRepo.Revoke(
+			ctx, tx, token.SessionID,
+			models.SessionRevocationReasonLogout,
+		); err != nil {
+			return err
+		}
+
+		// Revoke all remaining refresh tokens in this session.
+		return s.refreshTokenRepo.RevokeSessionWithTx(
+			ctx, tx, token.SessionID,
+			models.RevocationReasonLogout,
+		)
+	})
+}
+
+func (s *UserService) revokeSessionOnReuse(ctx context.Context, token models.RefreshToken) error {
+	if token.RevokedAt == nil ||
+		token.RevocationReason == nil ||
+		*token.RevocationReason != models.RevocationReasonRotation {
+		return nil
+	}
+
+	return s.txManager.WithinTransaction(ctx, func(tx *sql.Tx) error {
+		// Lock the session to prevent concurrent token rotation.
+		_, err := s.sessionRepo.GetByIDForUpdate(ctx, tx, token.SessionID)
+		if err != nil {
+			return err
+		}
+
+		// Revoke the entire session.
+		if err := s.sessionRepo.Revoke(
+			ctx, tx, token.SessionID,
+			models.SessionRevocationReasonCompromised,
+		); err != nil {
+			return err
+		}
+
+		// Revoke all remaining active refresh tokens.
+		return s.refreshTokenRepo.RevokeSessionWithTx(
+			ctx, tx, token.SessionID,
+			models.RevocationReasonCompromised,
+		)
+	})
 }

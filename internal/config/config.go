@@ -8,14 +8,15 @@ import (
 )
 
 type AppConfig struct {
-	AppPort    string
-	DBUser     string
-	DBPassword string
-	DBHost     string
-	DBPort     string
-	DBName     string
-	JWTSecret  string
-	JWTExpiry  string
+	AppPort          string
+	DBUser           string
+	DBPassword       string
+	DBHost           string
+	DBPort           string
+	DBName           string
+	JWTSecret        string
+	JWTAccessExpiry  string
+	JWTRefreshExpiry string
 }
 
 var Config AppConfig
@@ -27,14 +28,19 @@ func LoadConfig() AppConfig {
 	_ = godotenv.Load()
 
 	Config = AppConfig{
-		AppPort:    getEnv("APP_PORT", "8080"),
-		DBUser:     getEnv("DB_USER", "root"),
-		DBPassword: getEnv("DB_PASSWORD", "root"),
-		DBHost:     getEnv("DB_HOST", "127.0.0.1"),
-		DBPort:     getEnv("DB_PORT", "3306"),
-		DBName:     getEnv("DB_NAME", "grocery"),
-		JWTSecret:  getEnv("JWT_SECRET", "your-secret-key"),
-		JWTExpiry:  getEnv("JWT_EXPIRY", "24h"),
+		AppPort:          getEnv("APP_PORT", "8080"),
+		DBUser:           getEnv("DB_USER", "root"),
+		DBPassword:       getEnv("DB_PASSWORD", "root"),
+		DBHost:           getEnv("DB_HOST", "127.0.0.1"),
+		DBPort:           getEnv("DB_PORT", "3306"),
+		DBName:           getEnv("DB_NAME", "grocery"),
+		JWTSecret:        os.Getenv("JWT_SECRET"),
+		JWTAccessExpiry:  getEnv("JWT_ACCESS_EXPIRY", "15m"),
+		JWTRefreshExpiry: getEnv("JWT_REFRESH_EXPIRY", "168h"),
+	}
+
+	if len(Config.JWTSecret) < 32 {
+		logger.Logger.Fatal("JWT_SECRET must be at least 32 characters")
 	}
 
 	logger.Logger.Info("Config loaded")

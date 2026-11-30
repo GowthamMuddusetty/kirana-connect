@@ -52,8 +52,10 @@ func (repo *GroceryRepository) Insert(grocery_item dto.CreateGroceryRequest, tab
 }
 
 func (repo *GroceryRepository) GetAll(ctx context.Context, userID string, tableName string, db_fields []string) ([]models.GroceryItem, error) {
-	query := fmt.Sprintf("SELECT %v FROM %s WHERE user_id = UUID_TO_BIN(?)", utils.ConstructDBColumns(db_fields), tableName)
-	logger.Logger.Debug(query)
+	query := `SELECT id, item_name, quantity, category,
+                 added_date, price, user_id
+          FROM grocery_list
+          WHERE user_id = UUID_TO_BIN(?)`
 
 	rows, err := repo.DB.QueryContext(ctx, query, userID)
 	if err != nil {
@@ -65,7 +67,7 @@ func (repo *GroceryRepository) GetAll(ctx context.Context, userID string, tableN
 		}
 	}()
 
-	var groceryItems []models.GroceryItem
+	groceryItems := make([]models.GroceryItem, 0)
 
 	for rows.Next() {
 		var item models.GroceryItem

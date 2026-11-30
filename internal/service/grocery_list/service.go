@@ -20,6 +20,10 @@ type GroceryListService struct {
 	GroceryRepo grocerylist.RepositoryInterface
 }
 
+func NewGroceryListService(repo grocerylist.RepositoryInterface) GroceryServiceInterface {
+	return &GroceryListService{GroceryRepo: repo}
+}
+
 func (service *GroceryListService) AddGrocery(
 	groceryItem dto.CreateGroceryRequest,
 	userID string,

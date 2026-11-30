@@ -2,32 +2,46 @@ package handler
 
 import (
 	"github.com/GowthamMuddusetty/grocery_shop/internal/middleware"
+	userrepo "github.com/GowthamMuddusetty/grocery_shop/internal/repo/user"
 	"github.com/gin-gonic/gin"
 )
 
-func SetupRoutes(router *gin.Engine, groceryHandler *GroceryHandler, userHandler *UserHandler) {
-	g := router.Group("/grocery")
-	g.Use(middleware.AuthMiddleware())
-	{
-		g.POST("/add", groceryHandler.AddGrocery)
-		g.GET("/list", groceryHandler.GetGroceryList)
-		g.GET("/:id", groceryHandler.GetGroceryByID)
-		g.PATCH("/:id", groceryHandler.UpdateGrocery)
-		g.DELETE("/:id", groceryHandler.DeleteGrocery)
-	}
+func SetupRoutes(
+	router *gin.Engine,
+	groceryHandler *GroceryHandler,
+	userHandler *UserHandler,
+	repo userrepo.RepositoryInterface,
+) {
+	v1 := router.Group("/api/v1")
 
-	auth := router.Group("/auth")
+	// Public routes
+	auth := v1.Group("/auth")
 	{
-		auth.POST("/register", userHandler.CreateUser)
+		auth.POST("/register", userHandler.Register)
 		auth.POST("/login", userHandler.Login)
+		auth.POST("/refresh", userHandler.Refresh)
+		auth.POST("/logout", userHandler.Logout)
 	}
 
-	u := router.Group("/user")
-	u.Use(middleware.AuthMiddleware())
+	// Protected routes
+	protected := v1.Group("")
+	protected.Use(middleware.AuthMiddleware(repo))
+
+	// User routes
+	users := protected.Group("/users")
 	{
-		u.GET("/list", userHandler.GetAllUsers)
-		u.GET("/me", userHandler.GetUserByID)
-		u.PATCH("/me", userHandler.UpdateUser)
-		u.DELETE("/me", userHandler.DeleteUser)
+		users.GET("/me", userHandler.GetUserByID)
+		users.PATCH("/me", userHandler.UpdateUser)
+		users.DELETE("/me", userHandler.DeleteUser)
+	}
+
+	// Grocery routes
+	groceries := protected.Group("/groceries")
+	{
+		groceries.POST("", groceryHandler.AddGrocery)
+		groceries.GET("", groceryHandler.GetGroceryList)
+		groceries.GET("/:id", groceryHandler.GetGroceryByID)
+		groceries.PATCH("/:id", groceryHandler.UpdateGrocery)
+		groceries.DELETE("/:id", groceryHandler.DeleteGrocery)
 	}
 }

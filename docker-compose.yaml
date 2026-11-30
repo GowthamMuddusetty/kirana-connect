@@ -6,23 +6,26 @@ services:
     container_name: mysql
     restart: always
     environment:
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: grocery
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: kirana
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
     ports:
       - "3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
 
   app:
+    image: kirana-connect:latest
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: grocery-app
+    container_name: kirana-connect
     restart: always
     depends_on:
       - mysql
     ports:
-      - "8080:8080"
+      - "${APP_PORT}:${APP_PORT}"
     env_file:
       - .env
 
