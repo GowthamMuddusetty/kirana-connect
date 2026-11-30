@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/GowthamMuddusetty/grocery_shop/internal/config"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/config"
 	jwt "github.com/golang-jwt/jwt/v5"
 )
 

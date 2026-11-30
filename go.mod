@@ -1,4 +1,4 @@
-module github.com/GowthamMuddusetty/grocery_shop
+module github.com/GowthamMuddusetty/kirana-connect
 
 go 1.25.0
 

@@ -3,10 +3,10 @@ package handler
 import (
 	"net/http"
 
-	"github.com/GowthamMuddusetty/grocery_shop/internal/dto"
-	"github.com/GowthamMuddusetty/grocery_shop/internal/infra"
-	grocery_service "github.com/GowthamMuddusetty/grocery_shop/internal/service/grocery_list"
-	"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/dto"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/infra"
+	grocery_service "github.com/GowthamMuddusetty/kirana-connect/internal/service/grocery_list"
+	"github.com/GowthamMuddusetty/kirana-connect/pkg/utils"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )

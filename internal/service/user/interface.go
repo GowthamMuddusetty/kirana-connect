@@ -4,8 +4,8 @@ import (
 	"context"
 	"database/sql"
 
-	"github.com/GowthamMuddusetty/grocery_shop/internal/dto"
-	"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/dto"
+	"github.com/GowthamMuddusetty/kirana-connect/pkg/utils"
 )
 
 type UserServiceInterface interface {

@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/GowthamMuddusetty/grocery_shop/internal/apperrors"
-	"github.com/GowthamMuddusetty/grocery_shop/internal/dto"
-	grocerylist "github.com/GowthamMuddusetty/grocery_shop/internal/repo/grocery_list"
-	"github.com/GowthamMuddusetty/grocery_shop/pkg/logger"
-	"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/apperrors"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/dto"
+	grocerylist "github.com/GowthamMuddusetty/kirana-connect/internal/repo/grocery_list"
+	"github.com/GowthamMuddusetty/kirana-connect/pkg/logger"
+	"github.com/GowthamMuddusetty/kirana-connect/pkg/utils"
 )
 
 const internalServerErrorMessage = "internal server error"

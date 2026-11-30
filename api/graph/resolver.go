@@ -1,7 +1,7 @@
 package graph
 
 import (
-	grocerylist "github.com/GowthamMuddusetty/grocery_shop/internal/repo/grocery_list"
+	grocerylist "github.com/GowthamMuddusetty/kirana-connect/internal/repo/grocery_list"
 )
 
 // This file will not be regenerated automatically.

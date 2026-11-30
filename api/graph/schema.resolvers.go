@@ -8,11 +8,11 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/GowthamMuddusetty/grocery_shop/api/graph/model"
-	"github.com/GowthamMuddusetty/grocery_shop/internal/database"
-	"github.com/GowthamMuddusetty/grocery_shop/internal/dto"
-	"github.com/GowthamMuddusetty/grocery_shop/pkg/logger"
-	"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
+	"github.com/GowthamMuddusetty/kirana-connect/api/graph/model"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/database"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/dto"
+	"github.com/GowthamMuddusetty/kirana-connect/pkg/logger"
+	"github.com/GowthamMuddusetty/kirana-connect/pkg/utils"
 )
 
 // AddGrocery is the resolver for the addGrocery field.

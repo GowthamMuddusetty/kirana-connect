@@ -3,7 +3,7 @@ package config
 import (
 	"os"
 
-	"github.com/GowthamMuddusetty/grocery_shop/pkg/logger"
+	"github.com/GowthamMuddusetty/kirana-connect/pkg/logger"
 	"github.com/joho/godotenv"
 )
 

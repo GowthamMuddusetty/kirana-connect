@@ -1,8 +1,8 @@
 package handler
 
 import (
-	"github.com/GowthamMuddusetty/grocery_shop/internal/middleware"
-	userrepo "github.com/GowthamMuddusetty/grocery_shop/internal/repo/user"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/middleware"
+	userrepo "github.com/GowthamMuddusetty/kirana-connect/internal/repo/user"
 	"github.com/gin-gonic/gin"
 )
 

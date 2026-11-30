@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
-	"github.com/GowthamMuddusetty/grocery_shop/internal/dto"
-	"github.com/GowthamMuddusetty/grocery_shop/internal/models"
-	"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/dto"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/models"
+	"github.com/GowthamMuddusetty/kirana-connect/pkg/utils"
 	"github.com/stretchr/testify/assert"
 )
 

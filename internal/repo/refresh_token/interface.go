@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 
-	"github.com/GowthamMuddusetty/grocery_shop/internal/models"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/models"
 )
 
 type RepositoryInterface interface {

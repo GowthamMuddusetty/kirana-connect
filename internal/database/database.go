@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/GowthamMuddusetty/grocery_shop/internal/config"
-	"github.com/GowthamMuddusetty/grocery_shop/pkg/logger"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/config"
+	"github.com/GowthamMuddusetty/kirana-connect/pkg/logger"
 	_ "github.com/go-sql-driver/mysql"
 )
 

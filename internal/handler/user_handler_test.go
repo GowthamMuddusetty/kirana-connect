@@ -11,9 +11,9 @@ import (
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
-	"github.com/GowthamMuddusetty/grocery_shop/internal/database"
-	"github.com/GowthamMuddusetty/grocery_shop/internal/dto"
-	"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/database"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/dto"
+	"github.com/GowthamMuddusetty/kirana-connect/pkg/utils"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"

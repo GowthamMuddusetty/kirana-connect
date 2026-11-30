@@ -4,10 +4,10 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/GowthamMuddusetty/grocery_shop/api/graph"
-	"github.com/GowthamMuddusetty/grocery_shop/internal/database"
-	grocerylist "github.com/GowthamMuddusetty/grocery_shop/internal/repo/grocery_list"
-	"github.com/GowthamMuddusetty/grocery_shop/pkg/logger"
+	"github.com/GowthamMuddusetty/kirana-connect/api/graph"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/database"
+	grocerylist "github.com/GowthamMuddusetty/kirana-connect/internal/repo/grocery_list"
+	"github.com/GowthamMuddusetty/kirana-connect/pkg/logger"
 
 	"github.com/99designs/gqlgen/graphql/handler"
 	"github.com/99designs/gqlgen/graphql/handler/extension"

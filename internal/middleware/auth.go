@@ -5,10 +5,10 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/GowthamMuddusetty/grocery_shop/internal/apperrors"
-	"github.com/GowthamMuddusetty/grocery_shop/internal/models"
-	userrepo "github.com/GowthamMuddusetty/grocery_shop/internal/repo/user"
-	"github.com/GowthamMuddusetty/grocery_shop/pkg/jwt"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/apperrors"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/models"
+	userrepo "github.com/GowthamMuddusetty/kirana-connect/internal/repo/user"
+	"github.com/GowthamMuddusetty/kirana-connect/pkg/jwt"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )

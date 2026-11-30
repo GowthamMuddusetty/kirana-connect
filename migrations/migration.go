@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/GowthamMuddusetty/grocery_shop/internal/database"
-	"github.com/GowthamMuddusetty/grocery_shop/pkg/logger"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/database"
+	"github.com/GowthamMuddusetty/kirana-connect/pkg/logger"
 )
 
 type Migration struct {

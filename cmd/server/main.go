@@ -1,22 +1,22 @@
 package main
 
 import (
-	"github.com/GowthamMuddusetty/grocery_shop/cors"
-	"github.com/GowthamMuddusetty/grocery_shop/internal/config"
-	"github.com/GowthamMuddusetty/grocery_shop/internal/database"
-	"github.com/GowthamMuddusetty/grocery_shop/internal/infra"
-	refreshtokenrepo "github.com/GowthamMuddusetty/grocery_shop/internal/repo/refresh_token"
-	sessionrepo "github.com/GowthamMuddusetty/grocery_shop/internal/repo/session"
-	"github.com/GowthamMuddusetty/grocery_shop/migrations"
-	"github.com/GowthamMuddusetty/grocery_shop/pkg/logger"
+	"github.com/GowthamMuddusetty/kirana-connect/cors"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/config"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/database"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/infra"
+	refreshtokenrepo "github.com/GowthamMuddusetty/kirana-connect/internal/repo/refresh_token"
+	sessionrepo "github.com/GowthamMuddusetty/kirana-connect/internal/repo/session"
+	"github.com/GowthamMuddusetty/kirana-connect/migrations"
+	"github.com/GowthamMuddusetty/kirana-connect/pkg/logger"
 
-	// gqlserver "github.com/GowthamMuddusetty/grocery_shop/internal/gqlServer"
+	// gqlserver "github.com/GowthamMuddusetty/kirana-connect/internal/gqlServer"
 
-	"github.com/GowthamMuddusetty/grocery_shop/internal/handler"
-	grocerylist "github.com/GowthamMuddusetty/grocery_shop/internal/repo/grocery_list"
-	userrepo "github.com/GowthamMuddusetty/grocery_shop/internal/repo/user"
-	grocery_service "github.com/GowthamMuddusetty/grocery_shop/internal/service/grocery_list"
-	user_service "github.com/GowthamMuddusetty/grocery_shop/internal/service/user"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/handler"
+	grocerylist "github.com/GowthamMuddusetty/kirana-connect/internal/repo/grocery_list"
+	userrepo "github.com/GowthamMuddusetty/kirana-connect/internal/repo/user"
+	grocery_service "github.com/GowthamMuddusetty/kirana-connect/internal/service/grocery_list"
+	user_service "github.com/GowthamMuddusetty/kirana-connect/internal/service/user"
 
 	"github.com/gin-gonic/gin"
 )

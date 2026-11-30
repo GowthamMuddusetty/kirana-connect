@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/GowthamMuddusetty/grocery_shop/internal/apperrors"
-	"github.com/GowthamMuddusetty/grocery_shop/internal/dto"
-	"github.com/GowthamMuddusetty/grocery_shop/internal/models"
-	"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/apperrors"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/dto"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/models"
+	"github.com/GowthamMuddusetty/kirana-connect/pkg/utils"
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 )

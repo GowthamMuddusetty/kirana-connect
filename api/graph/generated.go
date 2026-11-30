@@ -8,7 +8,7 @@ import (
 	"embed"
 	"errors"
 	"fmt"
-	"github.com/GowthamMuddusetty/grocery_shop/api/graph/model"
+	"github.com/GowthamMuddusetty/kirana-connect/api/graph/model"
 	"strconv"
 	"sync"
 	"sync/atomic"

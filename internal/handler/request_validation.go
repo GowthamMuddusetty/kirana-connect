@@ -6,8 +6,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/GowthamMuddusetty/grocery_shop/pkg/logger"
-	"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
+	"github.com/GowthamMuddusetty/kirana-connect/pkg/logger"
+	"github.com/GowthamMuddusetty/kirana-connect/pkg/utils"
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
 )
