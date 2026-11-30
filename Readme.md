@@ -61,3 +61,15 @@ The application requires a MySQL database. A docker-compose.yml file is already 
             addedDate
         }
     }
+
+## Generate JWT Secret
+
+Run the following commands in PowerShell:
+
+```powershell
+$bytes = New-Object byte[] 32
+[System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+[Convert]::ToBase64String($bytes)
+```
+
+Copy the generated secret into JWT_SECRET in the .env file.
