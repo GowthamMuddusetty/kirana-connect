@@ -98,12 +98,23 @@ func (s *UserService) Login(ctx context.Context, payload dto.LoginRequest) utils
 		}
 	}
 
+	sessionExpiry, err := time.ParseDuration(config.Config.SessionAbsoluteExpiry)
+	if err != nil || sessionExpiry <= 0 {
+		return utils.HTTPResponse{
+			Status: http.StatusInternalServerError,
+			Msg:    internalServerErrorMessage,
+		}
+	}
+
+	sessionExpiresAt := time.Now().Add(sessionExpiry)
+
 	sessionID := uuid.NewString()
 
 	err = s.txManager.WithinTransaction(ctx, func(tx *sql.Tx) error {
 		if err := s.sessionRepo.Create(ctx, tx, models.Session{
-			ID:     sessionID,
-			UserID: user.ID,
+			ID:        sessionID,
+			UserID:    user.ID,
+			ExpiresAt: sessionExpiresAt,
 		}); err != nil {
 			return err
 		}
@@ -112,7 +123,9 @@ func (s *UserService) Login(ctx context.Context, payload dto.LoginRequest) utils
 			UserID:    user.ID,
 			SessionID: sessionID,
 			TokenHash: jwt.HashRefreshToken(refreshToken),
-			ExpiresAt: time.Now().Add(expiry),
+			// Suppose the session has only 2 days remaining. Instead of giving the new refresh token another 7 days,
+			// we give it only 2 days.
+			ExpiresAt: minTime(time.Now().Add(expiry), sessionExpiresAt),
 		})
 	})
 	if err != nil {
@@ -303,6 +316,11 @@ func (s *UserService) Refresh(
 			return apperrors.ErrInvalidRefreshToken
 		}
 
+		// Reject sessions that have reached their maximum lifetime.
+		if !session.ExpiresAt.After(time.Now()) {
+			return apperrors.ErrInvalidRefreshToken
+		}
+
 		revoked, err := s.refreshTokenRepo.RevokeForRotation(ctx, tx, tokenHash)
 		if err != nil {
 			return err
@@ -316,7 +334,9 @@ func (s *UserService) Refresh(
 			UserID:    user.ID,
 			SessionID: token.SessionID,
 			TokenHash: jwt.HashRefreshToken(refreshToken),
-			ExpiresAt: time.Now().Add(expiry),
+			// Suppose the session has only 2 days remaining. Instead of giving the new refresh token another 7 days,
+			// we give it only 2 days.
+			ExpiresAt: minTime(time.Now().Add(expiry), session.ExpiresAt),
 		})
 	})
 
@@ -408,4 +428,11 @@ func (s *UserService) revokeSessionOnReuse(ctx context.Context, token models.Ref
 			models.RevocationReasonCompromised,
 		)
 	})
+}
+
+func minTime(a, b time.Time) time.Time {
+	if a.Before(b) {
+		return a
+	}
+	return b
 }

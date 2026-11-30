@@ -11,6 +11,7 @@ const (
 type Session struct {
 	ID               string
 	UserID           string
+	ExpiresAt        time.Time
 	RevokedAt        *time.Time
 	RevocationReason *string
 	CreatedAt        time.Time

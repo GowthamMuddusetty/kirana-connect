@@ -8,15 +8,16 @@ import (
 )
 
 type AppConfig struct {
-	AppPort          string
-	DBUser           string
-	DBPassword       string
-	DBHost           string
-	DBPort           string
-	DBName           string
-	JWTSecret        string
-	JWTAccessExpiry  string
-	JWTRefreshExpiry string
+	AppPort               string
+	DBUser                string
+	DBPassword            string
+	DBHost                string
+	DBPort                string
+	DBName                string
+	JWTSecret             string
+	JWTAccessExpiry       string
+	JWTRefreshExpiry      string
+	SessionAbsoluteExpiry string
 }
 
 var Config AppConfig
@@ -28,15 +29,16 @@ func LoadConfig() AppConfig {
 	_ = godotenv.Load()
 
 	Config = AppConfig{
-		AppPort:          getEnv("APP_PORT", "8080"),
-		DBUser:           getEnv("DB_USER", "root"),
-		DBPassword:       getEnv("DB_PASSWORD", "root"),
-		DBHost:           getEnv("DB_HOST", "127.0.0.1"),
-		DBPort:           getEnv("DB_PORT", "3306"),
-		DBName:           getEnv("DB_NAME", "grocery"),
-		JWTSecret:        os.Getenv("JWT_SECRET"),
-		JWTAccessExpiry:  getEnv("JWT_ACCESS_EXPIRY", "15m"),
-		JWTRefreshExpiry: getEnv("JWT_REFRESH_EXPIRY", "168h"),
+		AppPort:               getEnv("APP_PORT", "8080"),
+		DBUser:                getEnv("DB_USER", "root"),
+		DBPassword:            getEnv("DB_PASSWORD", "root"),
+		DBHost:                getEnv("DB_HOST", "127.0.0.1"),
+		DBPort:                getEnv("DB_PORT", "3306"),
+		DBName:                getEnv("DB_NAME", "grocery"),
+		JWTSecret:             os.Getenv("JWT_SECRET"),
+		JWTAccessExpiry:       getEnv("JWT_ACCESS_EXPIRY", "15m"),
+		JWTRefreshExpiry:      getEnv("JWT_REFRESH_EXPIRY", "168h"),
+		SessionAbsoluteExpiry: getEnv("SESSION_ABSOLUTE_EXPIRY", "720h"),
 	}
 
 	if len(Config.JWTSecret) < 32 {

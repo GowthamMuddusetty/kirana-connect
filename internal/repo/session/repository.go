@@ -20,14 +20,15 @@ func (r *Repository) Create(
 	tx *sql.Tx,
 	session models.Session,
 ) error {
-	query := `INSERT INTO sessions (id, user_id)
-              VALUES (UUID_TO_BIN(?), UUID_TO_BIN(?))`
+	query := `INSERT INTO sessions (id, user_id, expires_at)
+              VALUES (UUID_TO_BIN(?), UUID_TO_BIN(?), ?)`
 
 	_, err := tx.ExecContext(
 		ctx,
 		query,
 		session.ID,
 		session.UserID,
+		session.ExpiresAt,
 	)
 
 	return err
@@ -39,7 +40,7 @@ func (r *Repository) GetByIDForUpdate(
 	sessionID string,
 ) (models.Session, error) {
 	query := `SELECT BIN_TO_UUID(id), BIN_TO_UUID(user_id),
-                     revoked_at, revocation_reason, created_at
+                revoked_at, revocation_reason, created_at, expires_at
               FROM sessions
               WHERE id = UUID_TO_BIN(?)
               FOR UPDATE`
@@ -52,6 +53,7 @@ func (r *Repository) GetByIDForUpdate(
 		&session.RevokedAt,
 		&session.RevocationReason,
 		&session.CreatedAt,
+		&session.ExpiresAt,
 	)
 
 	if err != nil {

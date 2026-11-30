@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS sessions (
     revoked_at TIMESTAMP NULL DEFAULT NULL,
     revocation_reason ENUM('logout', 'compromised', 'admin') DEFAULT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at TIMESTAMP NOT NULL,
 
     FOREIGN KEY (user_id) REFERENCES users(id)
         ON DELETE RESTRICT

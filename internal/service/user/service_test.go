@@ -99,6 +99,7 @@ func configureLoginTest(t *testing.T) {
 	config.Config.JWTSecret = "test-secret-with-at-least-32-characters"
 	config.Config.JWTAccessExpiry = "15m"
 	config.Config.JWTRefreshExpiry = "24h"
+	config.Config.SessionAbsoluteExpiry = "48h"
 }
 
 func TestLogin_Success(t *testing.T) {
@@ -163,6 +164,8 @@ func TestLogin_Success(t *testing.T) {
 	assert.Equal(t, user.Email, claims["email"])
 	assert.NotEmpty(t, createdSession.ID)
 	assert.Equal(t, user.ID, createdSession.UserID)
+	assert.False(t, createdSession.ExpiresAt.Before(before.Add(48*time.Hour)))
+	assert.False(t, createdSession.ExpiresAt.After(after.Add(48*time.Hour)))
 	assert.Equal(t, createdSession.ID, createdToken.SessionID)
 	assert.Equal(t, user.ID, createdToken.UserID)
 	assert.Equal(t, jwt.HashRefreshToken(loginResp.RefreshToken), createdToken.TokenHash)
@@ -172,6 +175,55 @@ func TestLogin_Success(t *testing.T) {
 	assert.Same(t, sessionTx, tokenTx)
 
 	mockRepo.AssertExpectations(t)
+	sessionRepo.AssertExpectations(t)
+	refreshRepo.AssertExpectations(t)
+	require.NoError(t, sqlMock.ExpectationsWereMet())
+}
+
+func TestLogin_RefreshTokenExpiryIsCappedBySession(t *testing.T) {
+	configureLoginTest(t)
+	config.Config.SessionAbsoluteExpiry = "2h"
+
+	userRepo := new(MockUserRepository)
+	sessionRepo := new(mockSessionRepository)
+	refreshRepo := new(mockRefreshTokenRepository)
+	db, sqlMock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	s := NewUserService(userRepo, refreshRepo, sessionRepo, infra.NewTransactionManager(db))
+
+	password := "password123"
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	require.NoError(t, err)
+	user := models.User{
+		ID:           "uuid-123",
+		Email:        "chintu@example.com",
+		PasswordHash: string(hash),
+		Status:       models.UserStatusActive,
+	}
+	userRepo.On("GetByEmail", mock.Anything, user.Email).Return(user, nil).Once()
+
+	var createdSession models.Session
+	var createdToken models.RefreshToken
+	sqlMock.ExpectBegin()
+	sessionRepo.On("Create", mock.Anything, mock.Anything, mock.Anything).
+		Run(func(args mock.Arguments) { createdSession = args.Get(2).(models.Session) }).
+		Return(nil).Once()
+	refreshRepo.On("CreateWithTx", mock.Anything, mock.Anything, mock.Anything).
+		Run(func(args mock.Arguments) { createdToken = args.Get(2).(models.RefreshToken) }).
+		Return(nil).Once()
+	sqlMock.ExpectCommit()
+
+	before := time.Now()
+	resp := s.Login(context.Background(), dto.LoginRequest{Email: user.Email, Password: password})
+	after := time.Now()
+
+	require.Equal(t, http.StatusOK, resp.Status)
+	assert.False(t, createdSession.ExpiresAt.Before(before.Add(2*time.Hour)))
+	assert.False(t, createdSession.ExpiresAt.After(after.Add(2*time.Hour)))
+	assert.Equal(t, createdSession.ExpiresAt, createdToken.ExpiresAt)
+	assert.Equal(t, createdSession.ID, createdToken.SessionID)
+	userRepo.AssertExpectations(t)
 	sessionRepo.AssertExpectations(t)
 	refreshRepo.AssertExpectations(t)
 	require.NoError(t, sqlMock.ExpectationsWereMet())

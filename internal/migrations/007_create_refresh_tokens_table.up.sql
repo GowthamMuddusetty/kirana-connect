@@ -3,11 +3,11 @@ CREATE TABLE IF NOT EXISTS refresh_tokens (
     user_id BINARY(16) NOT NULL,
     session_id BINARY(16) NOT NULL,
     token_hash BINARY(32) NOT NULL UNIQUE,
-    expires_at TIMESTAMP NOT NULL,
-    revoked_at TIMESTAMP NULL DEFAULT NULL,
     revocation_reason ENUM('logout', 'rotation', 'compromised')
         DEFAULT NULL,
+    revoked_at TIMESTAMP NULL DEFAULT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at TIMESTAMP NOT NULL,
 
     INDEX idx_refresh_tokens_session_id (session_id),
 
