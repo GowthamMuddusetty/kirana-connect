@@ -1,7 +1,7 @@
 # Connect To Database
 🔹 Option 1: Using MySQL Client (Installed Locally)
 
-    mysql -h 127.0.0.1 -P 3306 -u root -p grocery
+    mysql -h 127.0.0.1 -P 3306 -u root -p {DB_NAME}
     
 🔹 Option 2: Accessing MySQL from Inside the Container
 
@@ -9,7 +9,7 @@
     docker exec -it mysql /bin/bash
 
     # Step 2: Connect to the MySQL server from inside the container
-    mysql -h 127.0.0.1 -P 3306 -u bhavs -p kirana
+    mysql -h 127.0.0.1 -P 3306 -u bhavs -p {DB_NAME}
                     or
     mysql -u bhavs -p
 
@@ -22,9 +22,9 @@ The application requires a MySQL database. A docker-compose.yml file is already 
     
     docker-compose up -d 
 
-# 🛠️ Building and Running Grocery Application
-    docker build -t grocery-app .
-    docker run -d --name grocery-app --network="host" grocery-app
+# 🛠️ Building and Running Kirana Connect Application
+    docker build -t kirana-connect .
+    docker run -d --name kirana-connect --network="host" kirana-connect
 
 # Query to gsql
 

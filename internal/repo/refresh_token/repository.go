@@ -19,8 +19,8 @@ func (r *Repository) GetByHash(ctx context.Context, tokenHash [32]byte) (models.
 	query := `SELECT BIN_TO_UUID(id),
                  BIN_TO_UUID(user_id),
                  BIN_TO_UUID(session_id),
-                 expires_at, revoked_at,
-                 revocation_reason, created_at
+                 revoked_at, revocation_reason, 
+				 created_at, expires_at
           FROM refresh_tokens
           WHERE token_hash = ?`
 
@@ -32,10 +32,10 @@ func (r *Repository) GetByHash(ctx context.Context, tokenHash [32]byte) (models.
 		&token.ID,
 		&token.UserID,
 		&token.SessionID,
-		&token.ExpiresAt,
 		&token.RevokedAt,
 		&token.RevocationReason,
 		&token.CreatedAt,
+		&token.ExpiresAt,
 	)
 
 	if err != nil {
