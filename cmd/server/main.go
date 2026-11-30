@@ -4,6 +4,9 @@ import (
 	"github.com/GowthamMuddusetty/grocery_shop/cors"
 	"github.com/GowthamMuddusetty/grocery_shop/internal/config"
 	"github.com/GowthamMuddusetty/grocery_shop/internal/database"
+	"github.com/GowthamMuddusetty/grocery_shop/internal/infra"
+	refreshtokenrepo "github.com/GowthamMuddusetty/grocery_shop/internal/repo/refresh_token"
+	sessionrepo "github.com/GowthamMuddusetty/grocery_shop/internal/repo/session"
 	"github.com/GowthamMuddusetty/grocery_shop/migrations"
 	"github.com/GowthamMuddusetty/grocery_shop/pkg/logger"
 
@@ -17,16 +20,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 )
-
-func getGroceryService() *grocery_service.GroceryListService {
-	groceryRepo := &grocerylist.GroceryRepository{DB: database.GetClient()}
-	return &grocery_service.GroceryListService{GroceryRepo: groceryRepo}
-}
-
-func getUserService() *user_service.UserService {
-	uRepo := &userrepo.UserRepository{DB: database.GetClient()}
-	return &user_service.UserService{UserRepo: uRepo}
-}
 
 func main() {
 	config.LoadConfig()
@@ -44,12 +37,27 @@ func main() {
 	router := gin.Default()
 	cors.ApplyCORS(router)
 
-	groceryHandler := handler.NewGroceryHandler(getGroceryService())
-	userHandler := handler.NewUserHandler(getUserService())
-	handler.SetupRoutes(router, groceryHandler, userHandler)
+	userRepo := &userrepo.UserRepository{DB: database.GetClient()}
+	groceryRepo := &grocerylist.GroceryRepository{DB: database.GetClient()}
+	refreshTokenRepo := refreshtokenrepo.NewRepository(database.GetClient())
+	sessionRepo := sessionrepo.NewRepository(database.GetClient())
+	txManager := infra.NewTransactionManager(database.GetClient())
+
+	userService := user_service.NewUserService(
+		userRepo,
+		refreshTokenRepo,
+		sessionRepo,
+		txManager,
+	)
+	groceryService := grocery_service.NewGroceryListService(groceryRepo)
+
+	groceryHandler := handler.NewGroceryHandler(groceryService)
+	userHandler := handler.NewUserHandler(userService)
+
+	handler.SetupRoutes(router, groceryHandler, userHandler, userRepo)
 
 	port := config.Config.AppPort
-	logger.Logger.Info("Grocery API Server running on :8080")
+	logger.Logger.Infof("KiranaConnect API Server running on :%s", port)
 	if err := router.Run(":" + port); err != nil {
 		logger.Logger.Fatalf("Failed to start server: %v", err)
 	}

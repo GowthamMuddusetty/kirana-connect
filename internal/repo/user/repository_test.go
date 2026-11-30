@@ -9,6 +9,7 @@ import (
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/GowthamMuddusetty/grocery_shop/internal/dto"
+	"github.com/GowthamMuddusetty/grocery_shop/internal/models"
 	"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
 	"github.com/stretchr/testify/assert"
 )
@@ -30,10 +31,11 @@ func TestUserRepository_Insert(t *testing.T) {
 		mock.ExpectCommit()
 
 		tx, _ := db.Begin()
-		_, err := repo.Insert(payload, tx)
+		user, err := repo.Insert(payload, tx)
 		_ = tx.Commit()
 
 		assert.NoError(t, err)
+		assert.Equal(t, models.UserStatusActive, user.Status)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
@@ -59,10 +61,10 @@ func TestUserRepository_GetById(t *testing.T) {
 	userID := "uuid-123"
 
 	t.Run("Success", func(t *testing.T) {
-		rows := sqlmock.NewRows([]string{"id", "name", "email", "phone", "created_at", "updated_at"}).
-			AddRow(userID, "Chintu", "c@test.com", "123", time.Now(), time.Now())
+		rows := sqlmock.NewRows([]string{"id", "name", "email", "phone", "status", "created_at", "updated_at"}).
+			AddRow(userID, "Chintu", "c@test.com", "123", models.UserStatusActive, time.Now(), time.Now())
 
-		mock.ExpectQuery(regexp.QuoteMeta(fmt.Sprintf("SELECT BIN_TO_UUID(id), name, email, phone, created_at, updated_at FROM %s", utils.USERS))).
+		mock.ExpectQuery(regexp.QuoteMeta(fmt.Sprintf("SELECT BIN_TO_UUID(id), name, email, phone, status, created_at, updated_at FROM %s", utils.USERS))).
 			WithArgs(userID).
 			WillReturnRows(rows)
 
@@ -70,6 +72,7 @@ func TestUserRepository_GetById(t *testing.T) {
 
 		assert.NoError(t, err)
 		assert.Equal(t, userID, user.ID)
+		assert.Equal(t, models.UserStatusActive, user.Status)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }

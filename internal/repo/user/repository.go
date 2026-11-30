@@ -43,6 +43,7 @@ func (repo *UserRepository) Insert(payload dto.CreateUserRequest, tx *sql.Tx) (m
 		Name:      payload.Name,
 		Email:     payload.Email,
 		Phone:     payload.Phone,
+		Status:    models.UserStatusActive,
 		CreatedAt: time.Now(),
 		UpdatedAt: time.Now(),
 	}, nil
@@ -50,7 +51,7 @@ func (repo *UserRepository) Insert(payload dto.CreateUserRequest, tx *sql.Tx) (m
 
 func (repo *UserRepository) GetAll(ctx context.Context) ([]models.User, error) {
 	query := fmt.Sprintf(
-		"SELECT BIN_TO_UUID(id), name, email, phone, created_at, updated_at FROM %s",
+		"SELECT BIN_TO_UUID(id), name, email, phone, status, created_at, updated_at FROM %s",
 		utils.USERS,
 	)
 
@@ -60,11 +61,19 @@ func (repo *UserRepository) GetAll(ctx context.Context) ([]models.User, error) {
 	}
 	defer func() { _ = rows.Close() }()
 
-	var users []models.User
+	users := make([]models.User, 0)
 
 	for rows.Next() {
 		var u models.User
-		err := rows.Scan(&u.ID, &u.Name, &u.Email, &u.Phone, &u.CreatedAt, &u.UpdatedAt)
+		err := rows.Scan(
+			&u.ID,
+			&u.Name,
+			&u.Email,
+			&u.Phone,
+			&u.Status,
+			&u.CreatedAt,
+			&u.UpdatedAt,
+		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan user row: %w", err)
 		}
@@ -80,7 +89,7 @@ func (repo *UserRepository) GetAll(ctx context.Context) ([]models.User, error) {
 
 func (repo *UserRepository) GetById(ctx context.Context, userID string) (models.User, error) {
 	query := fmt.Sprintf(
-		"SELECT BIN_TO_UUID(id), name, email, phone, created_at, updated_at FROM %s WHERE id = UUID_TO_BIN(?)",
+		"SELECT BIN_TO_UUID(id), name, email, phone, status, created_at, updated_at FROM %s WHERE id = UUID_TO_BIN(?)",
 		utils.USERS,
 	)
 
@@ -90,6 +99,7 @@ func (repo *UserRepository) GetById(ctx context.Context, userID string) (models.
 		&u.Name,
 		&u.Email,
 		&u.Phone,
+		&u.Status,
 		&u.CreatedAt,
 		&u.UpdatedAt,
 	)
@@ -105,7 +115,7 @@ func (repo *UserRepository) GetById(ctx context.Context, userID string) (models.
 	return u, nil
 }
 
-func (repo *UserRepository) GetByEmail(email string, tx *sql.Tx) (models.User, error) {
+func (repo *UserRepository) GetByEmail(ctx context.Context, email string) (models.User, error) {
 	query := fmt.Sprintf(
 		`SELECT
 			BIN_TO_UUID(id),
@@ -113,6 +123,7 @@ func (repo *UserRepository) GetByEmail(email string, tx *sql.Tx) (models.User, e
 			email,
 			phone,
 			password_hash,
+			status,
 			created_at,
 			updated_at
 		FROM %s
@@ -122,12 +133,13 @@ func (repo *UserRepository) GetByEmail(email string, tx *sql.Tx) (models.User, e
 
 	var user models.User
 
-	err := tx.QueryRow(query, email).Scan(
+	err := repo.DB.QueryRowContext(ctx, query, email).Scan(
 		&user.ID,
 		&user.Name,
 		&user.Email,
 		&user.Phone,
 		&user.PasswordHash,
+		&user.Status,
 		&user.CreatedAt,
 		&user.UpdatedAt,
 	)

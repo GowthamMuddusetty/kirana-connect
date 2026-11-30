@@ -1,1 +1,0 @@
-ALTER TABLE grocery_list ADD COLUMN price INT NOT NULL DEFAULT 0;

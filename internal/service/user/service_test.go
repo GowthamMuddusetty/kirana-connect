@@ -6,14 +6,19 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+	"time"
 
+	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/GowthamMuddusetty/grocery_shop/internal/apperrors"
 	"github.com/GowthamMuddusetty/grocery_shop/internal/config"
 	"github.com/GowthamMuddusetty/grocery_shop/internal/dto"
+	"github.com/GowthamMuddusetty/grocery_shop/internal/infra"
 	"github.com/GowthamMuddusetty/grocery_shop/internal/models"
+	"github.com/GowthamMuddusetty/grocery_shop/pkg/jwt"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -37,8 +42,8 @@ func (m *MockUserRepository) GetById(ctx context.Context, userID string) (models
 	return args.Get(0).(models.User), args.Error(1)
 }
 
-func (m *MockUserRepository) GetByEmail(email string, tx *sql.Tx) (models.User, error) {
-	args := m.Called(email, tx)
+func (m *MockUserRepository) GetByEmail(ctx context.Context, email string) (models.User, error) {
+	args := m.Called(ctx, email)
 	return args.Get(0).(models.User), args.Error(1)
 }
 
@@ -52,12 +57,60 @@ func (m *MockUserRepository) DeleteUser(userID string, tx *sql.Tx) error {
 	return args.Error(0)
 }
 
+type mockSessionRepository struct{ mock.Mock }
+
+func (m *mockSessionRepository) Create(ctx context.Context, tx *sql.Tx, session models.Session) error {
+	return m.Called(ctx, tx, session).Error(0)
+}
+
+func (m *mockSessionRepository) GetByIDForUpdate(ctx context.Context, tx *sql.Tx, id string) (models.Session, error) {
+	args := m.Called(ctx, tx, id)
+	return args.Get(0).(models.Session), args.Error(1)
+}
+
+func (m *mockSessionRepository) Revoke(ctx context.Context, tx *sql.Tx, id, reason string) error {
+	return m.Called(ctx, tx, id, reason).Error(0)
+}
+
+type mockRefreshTokenRepository struct{ mock.Mock }
+
+func (m *mockRefreshTokenRepository) CreateWithTx(ctx context.Context, tx *sql.Tx, token models.RefreshToken) error {
+	return m.Called(ctx, tx, token).Error(0)
+}
+
+func (m *mockRefreshTokenRepository) GetByHash(ctx context.Context, hash [32]byte) (models.RefreshToken, error) {
+	args := m.Called(ctx, hash)
+	return args.Get(0).(models.RefreshToken), args.Error(1)
+}
+
+func (m *mockRefreshTokenRepository) RevokeForRotation(ctx context.Context, tx *sql.Tx, hash [32]byte) (bool, error) {
+	args := m.Called(ctx, tx, hash)
+	return args.Bool(0), args.Error(1)
+}
+
+func (m *mockRefreshTokenRepository) RevokeSessionWithTx(ctx context.Context, tx *sql.Tx, id, reason string) error {
+	return m.Called(ctx, tx, id, reason).Error(0)
+}
+
+func configureLoginTest(t *testing.T) {
+	t.Helper()
+	previous := config.Config
+	t.Cleanup(func() { config.Config = previous })
+	config.Config.JWTSecret = "test-secret-with-at-least-32-characters"
+	config.Config.JWTAccessExpiry = "15m"
+	config.Config.JWTRefreshExpiry = "24h"
+}
+
 func TestLogin_Success(t *testing.T) {
-	config.Config.JWTSecret = "test-secret"
-	config.Config.JWTExpiry = "24h"
+	configureLoginTest(t)
 
 	mockRepo := new(MockUserRepository)
-	s := &UserService{UserRepo: mockRepo}
+	sessionRepo := new(mockSessionRepository)
+	refreshRepo := new(mockRefreshTokenRepository)
+	db, sqlMock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	s := NewUserService(mockRepo, refreshRepo, sessionRepo, infra.NewTransactionManager(db))
 
 	password := "password123"
 	hash, _ := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
@@ -66,6 +119,7 @@ func TestLogin_Success(t *testing.T) {
 		ID:           "uuid-123",
 		Email:        "chintu@example.com",
 		PasswordHash: string(hash),
+		Status:       models.UserStatusActive,
 	}
 
 	payload := dto.LoginRequest{
@@ -74,24 +128,57 @@ func TestLogin_Success(t *testing.T) {
 	}
 
 	mockRepo.
-		On("GetByEmail", payload.Email, mock.Anything).
+		On("GetByEmail", mock.Anything, payload.Email).
 		Return(user, nil)
 
-	resp := s.Login(payload, nil)
+	var createdSession models.Session
+	var createdToken models.RefreshToken
+	var sessionTx, tokenTx *sql.Tx
+	sqlMock.ExpectBegin()
+	sessionRepo.On("Create", mock.Anything, mock.Anything, mock.Anything).
+		Run(func(args mock.Arguments) {
+			sessionTx = args.Get(1).(*sql.Tx)
+			createdSession = args.Get(2).(models.Session)
+		}).Return(nil).Once()
+	refreshRepo.On("CreateWithTx", mock.Anything, mock.Anything, mock.Anything).
+		Run(func(args mock.Arguments) {
+			tokenTx = args.Get(1).(*sql.Tx)
+			createdToken = args.Get(2).(models.RefreshToken)
+		}).Return(nil).Once()
+	sqlMock.ExpectCommit()
+	before := time.Now()
+	resp := s.Login(context.Background(), payload)
+	after := time.Now()
 
 	assert.Equal(t, 200, resp.Status)
 	assert.Equal(t, "login successful", resp.Msg)
 
 	loginResp, ok := resp.Data.(dto.LoginResponse)
-	assert.True(t, ok)
-	assert.NotEmpty(t, loginResp.Token)
+	require.True(t, ok)
+	assert.NotEmpty(t, loginResp.AccessToken)
+	assert.NotEmpty(t, loginResp.RefreshToken)
+	claims, err := jwt.ValidateAccessToken(loginResp.AccessToken)
+	require.NoError(t, err)
+	assert.Equal(t, user.ID, claims["user_id"])
+	assert.Equal(t, user.Email, claims["email"])
+	assert.NotEmpty(t, createdSession.ID)
+	assert.Equal(t, user.ID, createdSession.UserID)
+	assert.Equal(t, createdSession.ID, createdToken.SessionID)
+	assert.Equal(t, user.ID, createdToken.UserID)
+	assert.Equal(t, jwt.HashRefreshToken(loginResp.RefreshToken), createdToken.TokenHash)
+	assert.False(t, createdToken.ExpiresAt.Before(before.Add(24*time.Hour)))
+	assert.False(t, createdToken.ExpiresAt.After(after.Add(24*time.Hour)))
+	assert.NotNil(t, sessionTx)
+	assert.Same(t, sessionTx, tokenTx)
 
 	mockRepo.AssertExpectations(t)
+	sessionRepo.AssertExpectations(t)
+	refreshRepo.AssertExpectations(t)
+	require.NoError(t, sqlMock.ExpectationsWereMet())
 }
 
 func TestLogin_InvalidPassword(t *testing.T) {
-	config.Config.JWTSecret = "test-secret"
-	config.Config.JWTExpiry = "24h"
+	configureLoginTest(t)
 
 	mockRepo := new(MockUserRepository)
 	s := &UserService{UserRepo: mockRepo}
@@ -110,10 +197,10 @@ func TestLogin_InvalidPassword(t *testing.T) {
 	}
 
 	mockRepo.
-		On("GetByEmail", payload.Email, mock.Anything).
+		On("GetByEmail", mock.Anything, payload.Email).
 		Return(user, nil)
 
-	resp := s.Login(payload, nil)
+	resp := s.Login(context.Background(), payload)
 
 	assert.Equal(t, 401, resp.Status)
 	assert.Equal(t, "invalid email or password", resp.Msg)
@@ -122,8 +209,7 @@ func TestLogin_InvalidPassword(t *testing.T) {
 }
 
 func TestLogin_UserNotFound(t *testing.T) {
-	config.Config.JWTSecret = "test-secret"
-	config.Config.JWTExpiry = "24h"
+	configureLoginTest(t)
 
 	mockRepo := new(MockUserRepository)
 	s := &UserService{UserRepo: mockRepo}
@@ -134,10 +220,10 @@ func TestLogin_UserNotFound(t *testing.T) {
 	}
 
 	mockRepo.
-		On("GetByEmail", payload.Email, mock.Anything).
+		On("GetByEmail", mock.Anything, payload.Email).
 		Return(models.User{}, fmt.Errorf("user not found"))
 
-	resp := s.Login(payload, nil)
+	resp := s.Login(context.Background(), payload)
 
 	assert.Equal(t, 401, resp.Status)
 	assert.Equal(t, "invalid email or password", resp.Msg)
@@ -147,7 +233,10 @@ func TestLogin_UserNotFound(t *testing.T) {
 
 func TestCreateUser_Success(t *testing.T) {
 	mockRepo := new(MockUserRepository)
-	s := &UserService{UserRepo: mockRepo}
+	db, sqlMock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	s := &UserService{UserRepo: mockRepo, txManager: infra.NewTransactionManager(db)}
 
 	payload := dto.CreateUserRequest{
 		Name:     "Chintu",
@@ -162,41 +251,74 @@ func TestCreateUser_Success(t *testing.T) {
 		Email: "chintu@example.com",
 	}
 
-	// Setup expectation
-	mockRepo.On("Insert", payload, mock.Anything).Return(expectedUser, nil)
+	sqlMock.ExpectBegin()
+	mockRepo.On("Insert", payload, mock.AnythingOfType("*sql.Tx")).Return(expectedUser, nil).Once()
+	sqlMock.ExpectCommit()
 
-	// Execute
-	resp := s.CreateUser(payload, nil)
+	err = s.Register(context.Background(), payload)
 
-	// Assert
-	assert.Equal(t, 201, resp.Status)
-	assert.Equal(t, "user created successfully", resp.Msg)
-	assert.Equal(t, expectedUser, resp.Data)
+	require.NoError(t, err)
 	mockRepo.AssertExpectations(t)
+	require.NoError(t, sqlMock.ExpectationsWereMet())
 }
 
-func TestCreateUser_UnexpectedFailureDoesNotExposeDetails(t *testing.T) {
+func TestCreateUser_UnexpectedFailureRollsBackAndReturnsError(t *testing.T) {
 	mockRepo := new(MockUserRepository)
-	s := &UserService{UserRepo: mockRepo}
+	db, sqlMock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	s := &UserService{UserRepo: mockRepo, txManager: infra.NewTransactionManager(db)}
 
 	payload := dto.CreateUserRequest{
 		Name:  "Chintu",
 		Email: "chintu@example.com",
 	}
-	internalError := "db connection error"
+	internalError := fmt.Errorf("db connection error")
 
-	// Setup expectation: simulate a database error
-	mockRepo.On("Insert", payload, mock.Anything).Return(models.User{}, fmt.Errorf("%s", internalError))
+	sqlMock.ExpectBegin()
+	mockRepo.On("Insert", payload, mock.AnythingOfType("*sql.Tx")).Return(models.User{}, internalError).Once()
+	sqlMock.ExpectRollback()
 
-	// Execute
-	resp := s.CreateUser(payload, nil)
+	err = s.Register(context.Background(), payload)
 
-	// Assert
-	assert.Equal(t, 500, resp.Status)
-	assert.Equal(t, internalServerErrorMessage, resp.Msg)
-	assert.NotContains(t, resp.Msg, internalError)
-	assert.Nil(t, resp.Data)
+	assert.ErrorIs(t, err, internalError)
 	mockRepo.AssertExpectations(t)
+	require.NoError(t, sqlMock.ExpectationsWereMet())
+}
+
+func TestRegister_TransactionBeginFailure(t *testing.T) {
+	db, sqlMock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	userRepo := new(MockUserRepository)
+	s := &UserService{UserRepo: userRepo, txManager: infra.NewTransactionManager(db)}
+	beginErr := fmt.Errorf("cannot begin transaction")
+	sqlMock.ExpectBegin().WillReturnError(beginErr)
+
+	err = s.Register(context.Background(), dto.CreateUserRequest{})
+
+	assert.ErrorIs(t, err, beginErr)
+	userRepo.AssertNotCalled(t, "Insert", mock.Anything, mock.Anything)
+	require.NoError(t, sqlMock.ExpectationsWereMet())
+}
+
+func TestRegister_TransactionCommitFailure(t *testing.T) {
+	db, sqlMock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	userRepo := new(MockUserRepository)
+	s := &UserService{UserRepo: userRepo, txManager: infra.NewTransactionManager(db)}
+	payload := dto.CreateUserRequest{Email: "chintu@example.com"}
+	commitErr := fmt.Errorf("cannot commit transaction")
+	sqlMock.ExpectBegin()
+	userRepo.On("Insert", payload, mock.AnythingOfType("*sql.Tx")).Return(models.User{}, nil).Once()
+	sqlMock.ExpectCommit().WillReturnError(commitErr)
+
+	err = s.Register(context.Background(), payload)
+
+	assert.ErrorIs(t, err, commitErr)
+	userRepo.AssertExpectations(t)
+	require.NoError(t, sqlMock.ExpectationsWereMet())
 }
 
 func TestGetUserById_Success(t *testing.T) {

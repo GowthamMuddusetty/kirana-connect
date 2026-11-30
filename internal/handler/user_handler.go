@@ -1,11 +1,14 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
 
+	"github.com/GowthamMuddusetty/grocery_shop/internal/apperrors"
 	"github.com/GowthamMuddusetty/grocery_shop/internal/dto"
 	"github.com/GowthamMuddusetty/grocery_shop/internal/infra"
 	user_service "github.com/GowthamMuddusetty/grocery_shop/internal/service/user"
+	"github.com/GowthamMuddusetty/grocery_shop/pkg/logger"
 	"github.com/GowthamMuddusetty/grocery_shop/pkg/utils"
 	"github.com/gin-gonic/gin"
 )
@@ -20,47 +23,34 @@ func NewUserHandler(service user_service.UserServiceInterface) *UserHandler {
 
 func (h *UserHandler) Login(c *gin.Context) {
 	var req dto.LoginRequest
+
 	if err := c.ShouldBindJSON(&req); err != nil {
 		respondWithBindingError(c, err)
 		return
 	}
 
-	tx, err := infra.BeginTransaction(c)
-	if err != nil {
-		respondWithTransactionError(c, err)
-		return
-	}
-	defer infra.Recover(c, tx)
-
-	resp := h.service.Login(req, tx)
-
-	if err := infra.HandleTransaction(resp.Status, http.StatusOK, tx); err != nil {
-		respondWithTransactionCompletionError(c, err)
-		return
-	}
+	resp := h.service.Login(c.Request.Context(), req)
 	c.JSON(resp.Status, resp)
 }
 
-func (h *UserHandler) CreateUser(c *gin.Context) {
+func (h *UserHandler) Register(c *gin.Context) {
 	var req dto.CreateUserRequest
+
 	if err := c.ShouldBindJSON(&req); err != nil {
 		respondWithBindingError(c, err)
 		return
 	}
 
-	tx, err := infra.BeginTransaction(c)
-	if err != nil {
-		respondWithTransactionError(c, err)
+	if err := h.service.Register(c.Request.Context(), req); err != nil {
+		logger.Logger.Errorf("failed to register user: %v", err)
+		respondWithInternalServerError(c)
 		return
 	}
-	defer infra.Recover(c, tx)
 
-	resp := h.service.CreateUser(req, tx)
-	if err := infra.HandleTransaction(resp.Status, http.StatusCreated, tx); err != nil {
-		respondWithTransactionCompletionError(c, err)
-		return
-	}
-	c.JSON(resp.Status, resp)
+	c.JSON(http.StatusCreated, utils.HTTPResponse{
+		Msg:    "user registered successfully",
+		Status: http.StatusCreated,
+	})
 }
 
 func (h *UserHandler) GetAllUsers(c *gin.Context) {
@@ -168,4 +158,54 @@ func (h *UserHandler) DeleteUser(c *gin.Context) {
 		return
 	}
 	c.JSON(resp.Status, resp)
+}
+
+func (h *UserHandler) Refresh(c *gin.Context) {
+	var req dto.RefreshTokenRequest
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		respondWithBindingError(c, err)
+		return
+	}
+
+	tokens, err := h.service.Refresh(c.Request.Context(), req)
+	if err != nil {
+		if errors.Is(err, apperrors.ErrInvalidRefreshToken) {
+			c.JSON(http.StatusUnauthorized, utils.HTTPResponse{
+				Status: http.StatusUnauthorized,
+				Msg:    "invalid or expired refresh token",
+			})
+			return
+		}
+
+		logger.Logger.Errorf("failed to refresh token: %v", err)
+		respondWithInternalServerError(c)
+		return
+	}
+
+	c.JSON(http.StatusOK, utils.HTTPResponse{
+		Status: http.StatusOK,
+		Msg:    "tokens refreshed successfully",
+		Data:   tokens,
+	})
+}
+
+func (h *UserHandler) Logout(c *gin.Context) {
+	var req dto.LogoutRequest
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		respondWithBindingError(c, err)
+		return
+	}
+
+	if err := h.service.Logout(c.Request.Context(), req); err != nil {
+		logger.Logger.Errorf("failed to logout: %v", err)
+		respondWithInternalServerError(c)
+		return
+	}
+
+	c.JSON(http.StatusOK, utils.HTTPResponse{
+		Status: http.StatusOK,
+		Msg:    "logged out successfully",
+	})
 }
