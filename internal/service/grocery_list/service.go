@@ -11,8 +11,6 @@ import (
 	"github.com/GowthamMuddusetty/kirana-connect/pkg/utils"
 )
 
-const internalServerErrorMessage = "internal server error"
-
 type GroceryListService struct {
 	GroceryRepo grocerylist.RepositoryInterface
 	txManager   *infra.TransactionManager

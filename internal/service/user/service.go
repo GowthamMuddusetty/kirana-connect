@@ -19,8 +19,6 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-const internalServerErrorMessage = "internal server error"
-
 type UserService struct {
 	UserRepo         userrepo.RepositoryInterface
 	refreshTokenRepo refreshtokenrepo.RefreshTokenRepositoryInterface
