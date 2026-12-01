@@ -2,16 +2,15 @@ package grocerylist
 
 import (
 	"context"
-	"database/sql"
 
 	"github.com/GowthamMuddusetty/kirana-connect/internal/dto"
-	"github.com/GowthamMuddusetty/kirana-connect/pkg/utils"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/models"
 )
 
 type GroceryServiceInterface interface {
-	AddGrocery(groceryItem dto.CreateGroceryRequest, userID string, tx *sql.Tx) utils.HTTPResponse
-	GetGroceryList(ctx context.Context, userID string) utils.HTTPResponse
-	GetGroceryById(ctx context.Context, groceryID string, userID string) utils.HTTPResponse
-	UpdateGrocery(groceryID string, userID string, payload dto.UpdateGroceryRequest, tx *sql.Tx) utils.HTTPResponse
-	DeleteGrocery(groceryID string, userID string, tx *sql.Tx) utils.HTTPResponse
+	CreateGroceryItem(ctx context.Context, groceryItem dto.CreateGroceryRequest, userID string) error
+	ListGroceryItems(ctx context.Context, userID string) ([]models.GroceryItem, error)
+	GetGroceryItemByID(ctx context.Context, groceryID string, userID string) (models.GroceryItem, error)
+	UpdateGroceryItem(ctx context.Context, groceryID string, userID string, payload dto.UpdateGroceryRequest) error
+	RemoveGroceryItem(ctx context.Context, groceryID string, userID string) error
 }

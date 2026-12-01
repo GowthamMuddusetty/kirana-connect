@@ -3,17 +3,14 @@ package handler
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
-	"github.com/DATA-DOG/go-sqlmock"
-	"github.com/GowthamMuddusetty/kirana-connect/internal/database"
 	"github.com/GowthamMuddusetty/kirana-connect/internal/dto"
-	"github.com/GowthamMuddusetty/kirana-connect/pkg/utils"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/models"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -31,9 +28,9 @@ type MockUserService struct {
 	mock.Mock
 }
 
-func (m *MockUserService) Login(ctx context.Context, payload dto.LoginRequest) utils.HTTPResponse {
+func (m *MockUserService) Login(ctx context.Context, payload dto.LoginRequest) (dto.LoginResponse, error) {
 	args := m.Called(ctx, payload)
-	return args.Get(0).(utils.HTTPResponse)
+	return args.Get(0).(dto.LoginResponse), args.Error(1)
 }
 
 func (m *MockUserService) Register(ctx context.Context, p dto.CreateUserRequest) error {
@@ -50,21 +47,17 @@ func (m *MockUserService) Logout(ctx context.Context, p dto.LogoutRequest) error
 	args := m.Called(ctx, p)
 	return args.Error(0)
 }
-func (m *MockUserService) GetAllUsers(ctx context.Context) utils.HTTPResponse {
+func (m *MockUserService) GetAllUsers(ctx context.Context) ([]models.User, error) {
 	args := m.Called(ctx)
-	return args.Get(0).(utils.HTTPResponse)
+	return args.Get(0).([]models.User), args.Error(1)
 }
-func (m *MockUserService) GetUserById(ctx context.Context, id string) utils.HTTPResponse {
+func (m *MockUserService) GetUserById(ctx context.Context, id string) (dto.UserProfileResponse, error) {
 	args := m.Called(ctx, id)
-	return args.Get(0).(utils.HTTPResponse)
+	return args.Get(0).(dto.UserProfileResponse), args.Error(1)
 }
-func (m *MockUserService) UpdateUser(id string, p dto.UpdateUserRequest, tx *sql.Tx) utils.HTTPResponse {
-	args := m.Called(id, p, tx)
-	return args.Get(0).(utils.HTTPResponse)
-}
-func (m *MockUserService) DeleteUser(id string, tx *sql.Tx) utils.HTTPResponse {
-	args := m.Called(id, tx)
-	return args.Get(0).(utils.HTTPResponse)
+func (m *MockUserService) UpdateUser(ctx context.Context, id string, p dto.UpdateUserRequest) error {
+	args := m.Called(ctx, id, p)
+	return args.Error(0)
 }
 
 func TestUserHandler(t *testing.T) {
@@ -77,7 +70,7 @@ func TestUserHandler(t *testing.T) {
 		method         string
 		url            string
 		payload        interface{}
-		setupMock      func(m *MockUserService, md sqlmock.Sqlmock)
+		setupMock      func(m *MockUserService)
 		expectedStatus int
 		expectedBody   string
 		unexpectedBody []string
@@ -89,7 +82,7 @@ func TestUserHandler(t *testing.T) {
 			payload: dto.CreateUserRequest{
 				Name: "John", Email: "john@example.com", Phone: "1234567890", Password: "password123",
 			},
-			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
+			setupMock: func(m *MockUserService) {
 				m.On("Register", mock.Anything, mock.Anything).Return(nil)
 			},
 			expectedStatus: 201,
@@ -102,7 +95,7 @@ func TestUserHandler(t *testing.T) {
 			payload: dto.CreateUserRequest{
 				Name: "John", Email: "john@example.com", Phone: "1234567890", Password: "password123",
 			},
-			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
+			setupMock: func(m *MockUserService) {
 				m.On("Register", mock.Anything, mock.Anything).Return(errors.New("database commit details"))
 			},
 			expectedStatus: http.StatusInternalServerError,
@@ -116,7 +109,7 @@ func TestUserHandler(t *testing.T) {
 			payload: dto.CreateUserRequest{
 				Name: "John", Email: "john@example.com", Phone: "1234567890", Password: "password123",
 			},
-			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
+			setupMock: func(m *MockUserService) {
 				m.On("Register", mock.Anything, mock.Anything).Return(errors.New("database unavailable"))
 			},
 			expectedStatus: http.StatusInternalServerError,
@@ -128,7 +121,7 @@ func TestUserHandler(t *testing.T) {
 			method:         "POST",
 			url:            "/auth/register",
 			payload:        dto.CreateUserRequest{Name: "John"}, // Missing required fields
-			setupMock:      func(m *MockUserService, md sqlmock.Sqlmock) {},
+			setupMock:      func(m *MockUserService) {},
 			expectedStatus: 400,
 			expectedBody:   "required",
 		},
@@ -137,7 +130,7 @@ func TestUserHandler(t *testing.T) {
 			method:         "POST",
 			url:            "/auth/register",
 			payload:        dto.CreateUserRequest{Name: " \t ", Email: "john@example.com", Phone: "1234567890", Password: "password123"},
-			setupMock:      func(m *MockUserService, md sqlmock.Sqlmock) {},
+			setupMock:      func(m *MockUserService) {},
 			expectedStatus: 400,
 			expectedBody:   "name must not be blank",
 		},
@@ -145,8 +138,8 @@ func TestUserHandler(t *testing.T) {
 			name:   "Get All Users - Success",
 			method: "GET",
 			url:    "/user/list",
-			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
-				m.On("GetAllUsers", mock.Anything).Return(utils.HTTPResponse{Status: 200, Msg: "users"})
+			setupMock: func(m *MockUserService) {
+				m.On("GetAllUsers", mock.Anything).Return([]models.User{}, nil)
 			},
 			expectedStatus: 200,
 			expectedBody:   "users",
@@ -155,18 +148,18 @@ func TestUserHandler(t *testing.T) {
 			name:   "Get User By ID - Success",
 			method: "GET",
 			url:    "/user/me",
-			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
-				m.On("GetUserById", mock.Anything, validID).Return(utils.HTTPResponse{Status: 200, Msg: "found"})
+			setupMock: func(m *MockUserService) {
+				m.On("GetUserById", mock.Anything, validID).Return(dto.UserProfileResponse{}, nil)
 			},
 			expectedStatus: 200,
-			expectedBody:   "found",
+			expectedBody:   "user profile fetched successfully",
 		},
 		{
 			name:    "Update User - Rejects Invalid Email",
 			method:  "PATCH",
 			url:     "/user/me",
 			payload: dto.UpdateUserRequest{Email: stringPtr("not-an-email")},
-			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
+			setupMock: func(m *MockUserService) {
 			},
 			expectedStatus: 400,
 			expectedBody:   "email must be a valid email address",
@@ -176,44 +169,19 @@ func TestUserHandler(t *testing.T) {
 			method:  "PATCH",
 			url:     "/user/me",
 			payload: dto.UpdateUserRequest{Name: &updatedName},
-			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
-				md.ExpectBegin()
-				md.ExpectCommit()
-				m.On("UpdateUser", validID, mock.Anything, mock.Anything).Return(utils.HTTPResponse{Status: 200, Msg: "updated"})
+			setupMock: func(m *MockUserService) {
+				m.On("UpdateUser", mock.Anything, validID, mock.Anything).Return(nil)
 			},
 			expectedStatus: 200,
 			expectedBody:   "updated",
 		},
 		{
-			name:    "Update User - Transaction Start Failure",
+			name:    "Update User - Service Transaction Start Failure",
 			method:  "PATCH",
 			url:     "/user/me",
 			payload: dto.UpdateUserRequest{Name: &updatedName},
-			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
-				md.ExpectBegin().WillReturnError(errors.New("database unavailable"))
-			},
-			expectedStatus: http.StatusInternalServerError,
-			expectedBody:   "internal server error",
-			unexpectedBody: []string{"database unavailable"},
-		},
-		{
-			name:   "Delete User - Success",
-			method: "DELETE",
-			url:    "/user/me",
-			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
-				md.ExpectBegin()
-				md.ExpectCommit()
-				m.On("DeleteUser", validID, mock.Anything).Return(utils.HTTPResponse{Status: 200, Msg: "deleted"})
-			},
-			expectedStatus: 200,
-			expectedBody:   "deleted",
-		},
-		{
-			name:   "Delete User - Transaction Start Failure",
-			method: "DELETE",
-			url:    "/user/me",
-			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
-				md.ExpectBegin().WillReturnError(errors.New("database unavailable"))
+			setupMock: func(m *MockUserService) {
+				m.On("UpdateUser", mock.Anything, validID, mock.Anything).Return(errors.New("database unavailable"))
 			},
 			expectedStatus: http.StatusInternalServerError,
 			expectedBody:   "internal server error",
@@ -223,12 +191,9 @@ func TestUserHandler(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			db, mockDB, _ := sqlmock.New()
-			database.SetClient(db)
-			defer func() { _ = db.Close() }()
 
 			ms := new(MockUserService)
-			tt.setupMock(ms, mockDB)
+			tt.setupMock(ms)
 
 			h := &UserHandler{service: ms}
 
@@ -241,7 +206,6 @@ func TestUserHandler(t *testing.T) {
 				user.GET("/list", h.GetAllUsers)
 				user.GET("/me", h.GetUserByID)
 				user.PATCH("/me", h.UpdateUser)
-				user.DELETE("/me", h.DeleteUser)
 			}
 
 			var body []byte
@@ -258,7 +222,6 @@ func TestUserHandler(t *testing.T) {
 				assert.NotContains(t, w.Body.String(), unexpected)
 			}
 			ms.AssertExpectations(t)
-			assert.NoError(t, mockDB.ExpectationsWereMet())
 		})
 	}
 }
@@ -269,7 +232,7 @@ func TestLoginHandler(t *testing.T) {
 	tests := []struct {
 		name           string
 		payload        interface{}
-		setupMock      func(m *MockUserService, md sqlmock.Sqlmock)
+		setupMock      func(m *MockUserService)
 		expectedStatus int
 		expectedBody   string
 		unexpectedBody string
@@ -280,16 +243,12 @@ func TestLoginHandler(t *testing.T) {
 				Email:    "john@example.com",
 				Password: "password123",
 			},
-			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
+			setupMock: func(m *MockUserService) {
 				m.On("Login", mock.Anything, mock.Anything).
-					Return(utils.HTTPResponse{
-						Status: 200,
-						Msg:    "login successful",
-						Data: dto.LoginResponse{
-							AccessToken:  "dummy-jwt-token",
-							RefreshToken: "dummy-refresh-token",
-						},
-					})
+					Return(dto.LoginResponse{
+						AccessToken:  "dummy-jwt-token",
+						RefreshToken: "dummy-refresh-token",
+					}, nil)
 			},
 			expectedStatus: 200,
 			expectedBody:   "login successful",
@@ -300,8 +259,8 @@ func TestLoginHandler(t *testing.T) {
 				Email:    "john@example.com",
 				Password: "password123",
 			},
-			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
-				m.On("Login", mock.Anything, mock.Anything).Return(utils.HTTPResponse{Status: http.StatusInternalServerError, Msg: "internal server error"})
+			setupMock: func(m *MockUserService) {
+				m.On("Login", mock.Anything, mock.Anything).Return(dto.LoginResponse{}, errors.New("database unavailable"))
 			},
 			expectedStatus: http.StatusInternalServerError,
 			expectedBody:   "internal server error",
@@ -312,7 +271,7 @@ func TestLoginHandler(t *testing.T) {
 			payload: dto.LoginRequest{
 				Email: "john@example.com",
 			},
-			setupMock: func(m *MockUserService, md sqlmock.Sqlmock) {
+			setupMock: func(m *MockUserService) {
 			},
 			expectedStatus: 400,
 			expectedBody:   "required",
@@ -323,7 +282,7 @@ func TestLoginHandler(t *testing.T) {
 				Email:    "not-an-email",
 				Password: "password123",
 			},
-			setupMock:      func(m *MockUserService, md sqlmock.Sqlmock) {},
+			setupMock:      func(m *MockUserService) {},
 			expectedStatus: 400,
 			expectedBody:   "email must be a valid email address",
 		},
@@ -331,12 +290,9 @@ func TestLoginHandler(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			db, mockDB, _ := sqlmock.New()
-			database.SetClient(db)
-			defer func() { _ = db.Close() }()
 
 			ms := new(MockUserService)
-			tt.setupMock(ms, mockDB)
+			tt.setupMock(ms)
 
 			h := &UserHandler{service: ms}
 
@@ -360,7 +316,6 @@ func TestLoginHandler(t *testing.T) {
 			if tt.unexpectedBody != "" {
 				assert.NotContains(t, w.Body.String(), tt.unexpectedBody)
 			}
-			assert.NoError(t, mockDB.ExpectationsWereMet())
 
 			ms.AssertExpectations(t)
 		})

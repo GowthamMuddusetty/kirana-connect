@@ -49,7 +49,7 @@ func main() {
 		sessionRepo,
 		txManager,
 	)
-	groceryService := grocery_service.NewGroceryListService(groceryRepo)
+	groceryService := grocery_service.NewGroceryListService(groceryRepo, txManager)
 
 	groceryHandler := handler.NewGroceryHandler(groceryService)
 	userHandler := handler.NewUserHandler(userService)

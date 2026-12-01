@@ -29,7 +29,7 @@ func (r *mutationResolver) AddGrocery(ctx context.Context, input model.NewGrocer
 		Category: input.Category,
 	}
 
-	insertedRecord, err := r.GroceryRepo.Insert(groceryItem, utils.GROCERY, input.UserID, tx)
+	insertedRecord, err := r.GroceryRepo.Create(groceryItem, utils.GROCERY, input.UserID, tx)
 	if err != nil {
 		_ = tx.Rollback()
 		logger.Logger.Errorf("failed to insert grocery: %v", err)
@@ -55,7 +55,7 @@ func (r *mutationResolver) AddGrocery(ctx context.Context, input model.NewGrocer
 // GroceryList is the resolver for the groceryList field.
 func (r *queryResolver) GroceryList(ctx context.Context) ([]*model.Grocery, error) {
 	// The GraphQL server has no authentication context; an empty owner fails closed.
-	grocery_items, err := r.GroceryRepo.GetAll(ctx, "", utils.GROCERY, []string{})
+	grocery_items, err := r.GroceryRepo.List(ctx, "", utils.GROCERY, []string{})
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch grocery items: %w", err)
 	}
@@ -77,7 +77,7 @@ func (r *queryResolver) GroceryList(ctx context.Context) ([]*model.Grocery, erro
 
 // GroceryByID is the resolver for the groceryById field.
 func (r *queryResolver) GroceryByID(ctx context.Context, id string) (*model.Grocery, error) {
-	groceryItemTypes, err := r.GroceryRepo.GetById(ctx, id, "", []string{})
+	groceryItemTypes, err := r.GroceryRepo.GetByID(ctx, id, "", []string{})
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch grocery item: %w", err)
 	}

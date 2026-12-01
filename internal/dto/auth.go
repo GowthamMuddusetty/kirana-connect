@@ -15,5 +15,5 @@ type RefreshTokenRequest struct {
 }
 
 type LogoutRequest struct {
-    RefreshToken string `json:"refresh_token" binding:"required"`
+	RefreshToken string `json:"refresh_token" binding:"required"`
 }

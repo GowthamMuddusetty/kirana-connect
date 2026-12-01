@@ -4,8 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
-	"net/http"
 	"time"
 
 	"github.com/GowthamMuddusetty/kirana-connect/internal/apperrors"
@@ -17,8 +15,6 @@ import (
 	sessionrepo "github.com/GowthamMuddusetty/kirana-connect/internal/repo/session"
 	userrepo "github.com/GowthamMuddusetty/kirana-connect/internal/repo/user"
 	"github.com/GowthamMuddusetty/kirana-connect/pkg/jwt"
-	"github.com/GowthamMuddusetty/kirana-connect/pkg/logger"
-	"github.com/GowthamMuddusetty/kirana-connect/pkg/utils"
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -46,66 +42,46 @@ func NewUserService(
 	}
 }
 
-func (s *UserService) Login(ctx context.Context, payload dto.LoginRequest) utils.HTTPResponse {
+func (s *UserService) Login(ctx context.Context, payload dto.LoginRequest) (dto.LoginResponse, error) {
 	user, err := s.UserRepo.GetByEmail(ctx, payload.Email)
 	if err != nil {
-		logger.Logger.Errorf("failed to get user: %v", err)
-		return utils.HTTPResponse{
-			Status: http.StatusUnauthorized,
-			Msg:    "invalid email or password",
+		if errors.Is(err, apperrors.ErrUserNotFound) {
+			return dto.LoginResponse{}, apperrors.ErrInvalidCredentials
 		}
+		return dto.LoginResponse{}, err
 	}
 
 	if err := bcrypt.CompareHashAndPassword(
 		[]byte(user.PasswordHash),
 		[]byte(payload.Password),
 	); err != nil {
-		logger.Logger.Errorf("invalid password for user: %s", payload.Email)
-		return utils.HTTPResponse{
-			Status: http.StatusUnauthorized,
-			Msg:    "invalid email or password",
-		}
+		return dto.LoginResponse{}, apperrors.ErrInvalidCredentials
 	}
 
 	if user.Status != models.UserStatusActive {
-		return utils.HTTPResponse{
-			Status: http.StatusForbidden,
-			Msg:    "Your account is inactive",
-		}
+		return dto.LoginResponse{}, apperrors.ErrAccountInactive
 	}
 
 	sessionID := uuid.NewString()
 
 	accessToken, err := jwt.GenerateAccessToken(user.ID, user.Email, sessionID)
 	if err != nil {
-		return utils.HTTPResponse{
-			Status: http.StatusInternalServerError,
-			Msg:    internalServerErrorMessage,
-		}
+		return dto.LoginResponse{}, err
 	}
 
 	refreshToken, err := jwt.GenerateRefreshToken()
 	if err != nil {
-		return utils.HTTPResponse{
-			Status: http.StatusInternalServerError,
-			Msg:    internalServerErrorMessage,
-		}
+		return dto.LoginResponse{}, err
 	}
 
 	expiry, err := time.ParseDuration(config.Config.JWTRefreshExpiry)
 	if err != nil || expiry <= 0 {
-		return utils.HTTPResponse{
-			Status: http.StatusInternalServerError,
-			Msg:    internalServerErrorMessage,
-		}
+		return dto.LoginResponse{}, errors.New("invalid refresh token expiry")
 	}
 
 	sessionExpiry, err := time.ParseDuration(config.Config.SessionAbsoluteExpiry)
 	if err != nil || sessionExpiry <= 0 {
-		return utils.HTTPResponse{
-			Status: http.StatusInternalServerError,
-			Msg:    internalServerErrorMessage,
-		}
+		return dto.LoginResponse{}, errors.New("invalid session absolute expiry")
 	}
 
 	sessionExpiresAt := time.Now().Add(sessionExpiry)
@@ -129,22 +105,13 @@ func (s *UserService) Login(ctx context.Context, payload dto.LoginRequest) utils
 		})
 	})
 	if err != nil {
-		logger.Logger.Errorf("failed to create login session: %v", err)
-
-		return utils.HTTPResponse{
-			Status: http.StatusInternalServerError,
-			Msg:    internalServerErrorMessage,
-		}
+		return dto.LoginResponse{}, err
 	}
 
-	return utils.HTTPResponse{
-		Status: http.StatusOK,
-		Msg:    "login successful",
-		Data: dto.LoginResponse{
-			AccessToken:  accessToken,
-			RefreshToken: refreshToken,
-		},
-	}
+	return dto.LoginResponse{
+		AccessToken:  accessToken,
+		RefreshToken: refreshToken,
+	}, nil
 }
 
 func (s *UserService) Register(ctx context.Context, req dto.CreateUserRequest) error {
@@ -154,97 +121,27 @@ func (s *UserService) Register(ctx context.Context, req dto.CreateUserRequest) e
 	})
 }
 
-func (s *UserService) GetAllUsers(ctx context.Context) utils.HTTPResponse {
-	users, err := s.UserRepo.GetAll(ctx)
-	if err != nil {
-		logger.Logger.Errorf("failed to get users: %v", err)
-		return utils.HTTPResponse{
-			Msg:        internalServerErrorMessage,
-			Status:     http.StatusInternalServerError,
-			Data:       nil,
-			TotalCount: 0,
-		}
-	}
-
-	return utils.HTTPResponse{
-		Msg:        "users list",
-		Status:     http.StatusOK,
-		Data:       users,
-		TotalCount: int64(len(users)),
-	}
+func (s *UserService) GetAllUsers(ctx context.Context) ([]models.User, error) {
+	return s.UserRepo.GetAll(ctx)
 }
 
-func (s *UserService) GetUserById(ctx context.Context, userID string) utils.HTTPResponse {
+func (s *UserService) GetUserById(ctx context.Context, userID string) (dto.UserProfileResponse, error) {
 	user, err := s.UserRepo.GetById(ctx, userID)
 	if err != nil {
-		if errors.Is(err, apperrors.ErrUserNotFound) {
-			return utils.HTTPResponse{
-				Msg:        apperrors.ErrUserNotFound.Error(),
-				Status:     http.StatusNotFound,
-				Data:       nil,
-				TotalCount: 0,
-			}
-		}
-
-		logger.Logger.Errorf("failed to get user: %v", err)
-		return utils.HTTPResponse{
-			Msg:        internalServerErrorMessage,
-			Status:     http.StatusInternalServerError,
-			Data:       nil,
-			TotalCount: 0,
-		}
+		return dto.UserProfileResponse{}, err
 	}
 
-	return utils.HTTPResponse{
-		Msg:    "user profile fetched successfully",
-		Status: http.StatusOK,
-		Data: dto.UserProfileResponse{
-			Name:  user.Name,
-			Email: user.Email,
-			Phone: user.Phone,
-		},
-		TotalCount: 1,
-	}
+	return dto.UserProfileResponse{
+		Name:  user.Name,
+		Email: user.Email,
+		Phone: user.Phone,
+	}, nil
 }
 
-func (s *UserService) UpdateUser(userID string, payload dto.UpdateUserRequest, tx *sql.Tx) utils.HTTPResponse {
-	err := s.UserRepo.UpdateUser(userID, payload, tx)
-	if err != nil {
-		logger.Logger.Errorf("failed to update user: %v", err)
-		return utils.HTTPResponse{
-			Msg:        internalServerErrorMessage,
-			Status:     http.StatusInternalServerError,
-			Data:       nil,
-			TotalCount: 0,
-		}
-	}
-
-	return utils.HTTPResponse{
-		Msg:        fmt.Sprintf("user updated successfully for ID: %s", userID),
-		Status:     http.StatusOK,
-		Data:       nil,
-		TotalCount: 1,
-	}
-}
-
-func (s *UserService) DeleteUser(userID string, tx *sql.Tx) utils.HTTPResponse {
-	err := s.UserRepo.DeleteUser(userID, tx)
-	if err != nil {
-		logger.Logger.Errorf("failed to delete user: %v", err)
-		return utils.HTTPResponse{
-			Msg:        internalServerErrorMessage,
-			Status:     http.StatusInternalServerError,
-			Data:       nil,
-			TotalCount: 0,
-		}
-	}
-
-	return utils.HTTPResponse{
-		Msg:        fmt.Sprintf("user deleted successfully for ID: %s", userID),
-		Status:     http.StatusOK,
-		Data:       nil,
-		TotalCount: 0,
-	}
+func (s *UserService) UpdateUser(ctx context.Context, userID string, payload dto.UpdateUserRequest) error {
+	return s.txManager.WithinTransaction(ctx, func(tx *sql.Tx) error {
+		return s.UserRepo.UpdateUser(userID, payload, tx)
+	})
 }
 
 func (s *UserService) Refresh(

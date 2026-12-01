@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"net/http"
 	"testing"
 	"time"
 
@@ -49,11 +48,6 @@ func (m *MockUserRepository) GetByEmail(ctx context.Context, email string) (mode
 
 func (m *MockUserRepository) UpdateUser(userID string, payload dto.UpdateUserRequest, tx *sql.Tx) error {
 	args := m.Called(userID, payload, tx)
-	return args.Error(0)
-}
-
-func (m *MockUserRepository) DeleteUser(userID string, tx *sql.Tx) error {
-	args := m.Called(userID, tx)
 	return args.Error(0)
 }
 
@@ -153,14 +147,10 @@ func TestLogin_Success(t *testing.T) {
 		}).Return(nil).Once()
 	sqlMock.ExpectCommit()
 	before := time.Now()
-	resp := s.Login(context.Background(), payload)
+	loginResp, err := s.Login(context.Background(), payload)
 	after := time.Now()
 
-	assert.Equal(t, 200, resp.Status)
-	assert.Equal(t, "login successful", resp.Msg)
-
-	loginResp, ok := resp.Data.(dto.LoginResponse)
-	require.True(t, ok)
+	require.NoError(t, err)
 	assert.NotEmpty(t, loginResp.AccessToken)
 	assert.NotEmpty(t, loginResp.RefreshToken)
 	claims, err := jwt.ValidateAccessToken(loginResp.AccessToken)
@@ -220,10 +210,10 @@ func TestLogin_RefreshTokenExpiryIsCappedBySession(t *testing.T) {
 	sqlMock.ExpectCommit()
 
 	before := time.Now()
-	resp := s.Login(context.Background(), dto.LoginRequest{Email: user.Email, Password: password})
+	_, err = s.Login(context.Background(), dto.LoginRequest{Email: user.Email, Password: password})
 	after := time.Now()
 
-	require.Equal(t, http.StatusOK, resp.Status)
+	require.NoError(t, err)
 	assert.False(t, createdSession.ExpiresAt.Before(before.Add(2*time.Hour)))
 	assert.False(t, createdSession.ExpiresAt.After(after.Add(2*time.Hour)))
 	assert.Equal(t, createdSession.ExpiresAt, createdToken.ExpiresAt)
@@ -257,10 +247,9 @@ func TestLogin_InvalidPassword(t *testing.T) {
 		On("GetByEmail", mock.Anything, payload.Email).
 		Return(user, nil)
 
-	resp := s.Login(context.Background(), payload)
+	_, err := s.Login(context.Background(), payload)
 
-	assert.Equal(t, 401, resp.Status)
-	assert.Equal(t, "invalid email or password", resp.Msg)
+	assert.ErrorIs(t, err, apperrors.ErrInvalidCredentials)
 
 	mockRepo.AssertExpectations(t)
 }
@@ -278,12 +267,11 @@ func TestLogin_UserNotFound(t *testing.T) {
 
 	mockRepo.
 		On("GetByEmail", mock.Anything, payload.Email).
-		Return(models.User{}, fmt.Errorf("user not found"))
+		Return(models.User{}, apperrors.ErrUserNotFound)
 
-	resp := s.Login(context.Background(), payload)
+	_, err := s.Login(context.Background(), payload)
 
-	assert.Equal(t, 401, resp.Status)
-	assert.Equal(t, "invalid email or password", resp.Msg)
+	assert.ErrorIs(t, err, apperrors.ErrInvalidCredentials)
 
 	mockRepo.AssertExpectations(t)
 }
@@ -394,15 +382,15 @@ func TestGetUserById_Success(t *testing.T) {
 	mockRepo.On("GetById", mock.Anything, userID).Return(expectedUser, nil)
 
 	// Execute
-	resp := s.GetUserById(context.Background(), userID)
+	resp, err := s.GetUserById(context.Background(), userID)
 
 	// Assert
-	assert.Equal(t, 200, resp.Status)
+	require.NoError(t, err)
 	assert.Equal(t, dto.UserProfileResponse{
 		Name:  expectedUser.Name,
 		Email: expectedUser.Email,
 		Phone: expectedUser.Phone,
-	}, resp.Data)
+	}, resp)
 	mockRepo.AssertExpectations(t)
 }
 
@@ -415,19 +403,19 @@ func TestGetUserById_NotFound(t *testing.T) {
 	mockRepo.On("GetById", mock.Anything, userID).
 		Return(models.User{}, fmt.Errorf("%w: %s", apperrors.ErrUserNotFound, userID))
 
-	resp := s.GetUserById(context.Background(), userID)
+	_, err := s.GetUserById(context.Background(), userID)
 
-	assert.Equal(t, http.StatusNotFound, resp.Status)
-	assert.Equal(t, apperrors.ErrUserNotFound.Error(), resp.Msg)
-	assert.Nil(t, resp.Data)
-	assert.EqualValues(t, 0, resp.TotalCount)
+	assert.ErrorIs(t, err, apperrors.ErrUserNotFound)
 
 	mockRepo.AssertExpectations(t)
 }
 
 func TestUpdateUser_Success(t *testing.T) {
 	mockRepo := new(MockUserRepository)
-	s := &UserService{UserRepo: mockRepo}
+	db, sqlMock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	s := &UserService{UserRepo: mockRepo, txManager: infra.NewTransactionManager(db)}
 
 	userID := "uuid-123"
 	newName := "Chintu Updated"
@@ -436,31 +424,15 @@ func TestUpdateUser_Success(t *testing.T) {
 	}
 
 	// Setup expectation
-	mockRepo.On("UpdateUser", userID, payload, mock.Anything).Return(nil)
+	sqlMock.ExpectBegin()
+	mockRepo.On("UpdateUser", userID, payload, mock.AnythingOfType("*sql.Tx")).Return(nil).Once()
+	sqlMock.ExpectCommit()
 
 	// Execute
-	resp := s.UpdateUser(userID, payload, nil)
+	err = s.UpdateUser(context.Background(), userID, payload)
 
 	// Assert
-	assert.Equal(t, 200, resp.Status)
-	assert.Contains(t, resp.Msg, "updated successfully")
-	mockRepo.AssertExpectations(t)
-}
-
-func TestDeleteUser_Success(t *testing.T) {
-	mockRepo := new(MockUserRepository)
-	s := &UserService{UserRepo: mockRepo}
-
-	userID := "uuid-123"
-
-	// Setup expectation
-	mockRepo.On("DeleteUser", userID, mock.Anything).Return(nil)
-
-	// Execute
-	resp := s.DeleteUser(userID, nil)
-
-	// Assert
-	assert.Equal(t, 200, resp.Status)
-	assert.Contains(t, resp.Msg, "deleted successfully")
+	require.NoError(t, err)
+	require.NoError(t, sqlMock.ExpectationsWereMet())
 	mockRepo.AssertExpectations(t)
 }

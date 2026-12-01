@@ -11,6 +11,7 @@ import (
 	"github.com/GowthamMuddusetty/kirana-connect/internal/models"
 	sessionrepo "github.com/GowthamMuddusetty/kirana-connect/internal/repo/session"
 	userrepo "github.com/GowthamMuddusetty/kirana-connect/internal/repo/user"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/response"
 	"github.com/GowthamMuddusetty/kirana-connect/pkg/jwt"
 	"github.com/GowthamMuddusetty/kirana-connect/pkg/logger"
 	"github.com/gin-gonic/gin"
@@ -24,41 +25,56 @@ func AuthMiddleware(
 	return func(c *gin.Context) {
 		authHeader := c.GetHeader("Authorization")
 		if authHeader == "" {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
-				"message": "missing authorization header",
-			})
+			response.AbortWithError(
+				c,
+				http.StatusUnauthorized,
+				apperrors.CodeUnauthorized,
+				"missing authorization header",
+			)
 			return
 		}
 
 		tokenString := strings.TrimPrefix(authHeader, "Bearer ")
 		if tokenString == authHeader {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
-				"message": "invalid authorization header",
-			})
+			response.AbortWithError(
+				c,
+				http.StatusUnauthorized,
+				apperrors.CodeUnauthorized,
+				"invalid authorization header",
+			)
 			return
 		}
 
 		claims, err := jwt.ValidateAccessToken(tokenString)
 		if err != nil {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
-				"message": "invalid token",
-			})
+			response.AbortWithError(
+				c,
+				http.StatusUnauthorized,
+				apperrors.CodeUnauthorized,
+				"invalid token",
+			)
 			return
 		}
 
 		userID, ok := claims["user_id"].(string)
 		if !ok || uuid.Validate(userID) != nil {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
-				"message": "invalid user ID",
-			})
+			response.AbortWithError(
+				c,
+				http.StatusUnauthorized,
+				apperrors.CodeInvalidToken,
+				"invalid user ID",
+			)
 			return
 		}
 
 		sessionID, ok := claims["session_id"].(string)
 		if !ok || uuid.Validate(sessionID) != nil {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
-				"message": "invalid session ID",
-			})
+			response.AbortWithError(
+				c,
+				http.StatusUnauthorized,
+				apperrors.CodeInvalidSession,
+				"invalid session ID",
+			)
 			return
 		}
 
@@ -66,24 +82,33 @@ func AuthMiddleware(
 		if err != nil {
 			logger.Logger.Errorf("failed to fetch session: %v", err)
 			if errors.Is(err, sql.ErrNoRows) {
-				c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
-					"message": "invalid session",
-				})
+				response.AbortWithError(
+					c,
+					http.StatusUnauthorized,
+					apperrors.CodeInvalidSession,
+					"invalid session",
+				)
 				return
 			}
 
-			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{
-				"message": "internal server error",
-			})
+			response.AbortWithError(
+				c,
+				http.StatusInternalServerError,
+				apperrors.CodeInternalError,
+				"internal server error",
+			)
 			return
 		}
 
 		if session.RevokedAt != nil ||
 			session.UserID != userID ||
 			!session.ExpiresAt.After(time.Now()) {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
-				"message": "invalid or expired session",
-			})
+			response.AbortWithError(
+				c,
+				http.StatusUnauthorized,
+				apperrors.CodeInvalidSession,
+				"invalid or expired session",
+			)
 			return
 		}
 
@@ -91,22 +116,31 @@ func AuthMiddleware(
 		if err != nil {
 			logger.Logger.Errorf("failed to fetch user: %v", err)
 			if errors.Is(err, apperrors.ErrUserNotFound) {
-				c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
-					"message": "user not found",
-				})
+				response.AbortWithError(
+					c,
+					http.StatusUnauthorized,
+					apperrors.CodeUnauthorized,
+					"user not found",
+				)
 				return
 			}
 
-			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{
-				"message": "internal server error",
-			})
+			response.AbortWithError(
+				c,
+				http.StatusInternalServerError,
+				apperrors.CodeInternalError,
+				"internal server error",
+			)
 			return
 		}
 
 		if user.Status != models.UserStatusActive {
-			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
-				"message": "your account is inactive",
-			})
+			response.AbortWithError(
+				c,
+				http.StatusForbidden,
+				apperrors.CodeAccountInactive,
+				"your account is inactive",
+			)
 			return
 		}
 

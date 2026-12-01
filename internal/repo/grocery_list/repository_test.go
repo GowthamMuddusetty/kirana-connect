@@ -33,7 +33,7 @@ func TestGroceryRepository_Insert(t *testing.T) {
 		mock.ExpectCommit()
 
 		tx, _ := db.Begin()
-		item, err := repo.Insert(payload, utils.GROCERY, userID, tx)
+		item, err := repo.Create(payload, utils.GROCERY, userID, tx)
 		_ = tx.Commit()
 
 		assert.NoError(t, err)
@@ -49,11 +49,11 @@ func TestGroceryRepository_Insert(t *testing.T) {
 		mock.ExpectRollback()
 
 		tx, _ := db.Begin()
-		_, err := repo.Insert(payload, utils.GROCERY, userID, tx)
+		_, err := repo.Create(payload, utils.GROCERY, userID, tx)
 		_ = tx.Rollback()
 
 		assert.Error(t, err)
-		assert.Contains(t, err.Error(), "failed to insert record")
+		assert.Contains(t, err.Error(), "failed to create record")
 	})
 }
 
@@ -73,7 +73,7 @@ func TestGroceryRepository_GetById(t *testing.T) {
 			WithArgs(groceryID, userID).
 			WillReturnRows(rows)
 
-		item, err := repo.GetById(context.Background(), groceryID, userID, []string{})
+		item, err := repo.GetByID(context.Background(), groceryID, userID, []string{})
 
 		assert.NoError(t, err)
 		assert.Equal(t, "Milk", item.ItemName)
@@ -85,7 +85,7 @@ func TestGroceryRepository_GetById(t *testing.T) {
 			WithArgs(groceryID, userID).
 			WillReturnRows(sqlmock.NewRows([]string{"id", "item_name", "quantity", "category", "added_date", "price", "user_id"}))
 
-		_, err := repo.GetById(context.Background(), groceryID, userID, []string{})
+		_, err := repo.GetByID(context.Background(), groceryID, userID, []string{})
 
 		assert.ErrorIs(t, err, apperrors.ErrGroceryItemNotFound)
 		assert.EqualError(t, err, apperrors.ErrGroceryItemNotFound.Error())
@@ -109,7 +109,7 @@ func TestGroceryRepository_GetAllByUser(t *testing.T) {
 		WithArgs(userID).
 		WillReturnRows(rows)
 
-	items, err := repo.GetAll(context.Background(), userID, utils.GROCERY, nil)
+	items, err := repo.List(context.Background(), userID, utils.GROCERY, nil)
 
 	require.NoError(t, err)
 	require.Len(t, items, 1)
@@ -136,7 +136,7 @@ func TestGroceryRepository_UpdateGrocery(t *testing.T) {
 		mock.ExpectCommit()
 
 		tx, _ := db.Begin()
-		err := repo.UpdateGrocery(groceryID, userID, payload, tx)
+		err := repo.Update(groceryID, userID, payload, tx)
 		_ = tx.Commit()
 
 		assert.NoError(t, err)
@@ -151,7 +151,7 @@ func TestGroceryRepository_UpdateGrocery(t *testing.T) {
 		mock.ExpectRollback()
 
 		tx, _ := db.Begin()
-		err := repo.UpdateGrocery(groceryID, userID, payload, tx)
+		err := repo.Update(groceryID, userID, payload, tx)
 		_ = tx.Rollback()
 
 		assert.Error(t, err)
@@ -176,7 +176,7 @@ func TestGroceryRepository_DeleteGrocery(t *testing.T) {
 		mock.ExpectCommit()
 
 		tx, _ := db.Begin()
-		err := repo.DeleteGrocery(groceryID, userID, tx)
+		err := repo.RemoveGroceryItem(groceryID, userID, tx)
 		_ = tx.Commit()
 
 		assert.NoError(t, err)
@@ -191,7 +191,7 @@ func TestGroceryRepository_DeleteGrocery(t *testing.T) {
 		mock.ExpectRollback()
 
 		tx, _ := db.Begin()
-		err := repo.DeleteGrocery(groceryID, userID, tx)
+		err := repo.RemoveGroceryItem(groceryID, userID, tx)
 		_ = tx.Rollback()
 
 		assert.Error(t, err)

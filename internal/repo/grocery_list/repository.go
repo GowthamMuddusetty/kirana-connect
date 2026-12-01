@@ -21,7 +21,7 @@ type GroceryRepository struct {
 	DB *sql.DB
 }
 
-func (repo *GroceryRepository) Insert(grocery_item dto.CreateGroceryRequest, tableName string, userID string, tx *sql.Tx) (models.GroceryItem, error) {
+func (repo *GroceryRepository) Create(grocery_item dto.CreateGroceryRequest, tableName string, userID string, tx *sql.Tx) (models.GroceryItem, error) {
 	newUUID := uuid.New().String()
 	loc, err := time.LoadLocation("Asia/Kolkata")
 	if err != nil {
@@ -37,7 +37,7 @@ func (repo *GroceryRepository) Insert(grocery_item dto.CreateGroceryRequest, tab
 
 	_, err = tx.Exec(query, newUUID, grocery_item.ItemName, grocery_item.Quantity, grocery_item.Category, formattedTime, grocery_item.Price, userID)
 	if err != nil {
-		return models.GroceryItem{}, fmt.Errorf("failed to insert record: %w", err)
+		return models.GroceryItem{}, fmt.Errorf("failed to create record: %w", err)
 	}
 
 	return models.GroceryItem{
@@ -51,7 +51,7 @@ func (repo *GroceryRepository) Insert(grocery_item dto.CreateGroceryRequest, tab
 	}, nil
 }
 
-func (repo *GroceryRepository) GetAll(ctx context.Context, userID string, tableName string, db_fields []string) ([]models.GroceryItem, error) {
+func (repo *GroceryRepository) List(ctx context.Context, userID string, tableName string, db_fields []string) ([]models.GroceryItem, error) {
 	query := `SELECT id, item_name, quantity, category,
                  added_date, price, user_id
           FROM grocery_list
@@ -100,7 +100,7 @@ func (repo *GroceryRepository) GetAll(ctx context.Context, userID string, tableN
 	return groceryItems, nil
 }
 
-func (repo *GroceryRepository) GetById(ctx context.Context, groceryId string, userID string, dbFields []string) (models.GroceryItem, error) {
+func (repo *GroceryRepository) GetByID(ctx context.Context, groceryId string, userID string, dbFields []string) (models.GroceryItem, error) {
 	query := fmt.Sprintf(
 		"SELECT %v FROM %s WHERE id = UUID_TO_BIN(?) AND user_id = UUID_TO_BIN(?)",
 		utils.ConstructDBColumns(dbFields),
@@ -135,7 +135,7 @@ func (repo *GroceryRepository) GetById(ctx context.Context, groceryId string, us
 	return groceryItem, nil
 }
 
-func (repo *GroceryRepository) UpdateGrocery(groceryId string, userID string, payload dto.UpdateGroceryRequest, tx *sql.Tx) error {
+func (repo *GroceryRepository) Update(groceryId string, userID string, payload dto.UpdateGroceryRequest, tx *sql.Tx) error {
 	setClause := []string{}
 	values := []any{}
 
@@ -186,7 +186,7 @@ func (repo *GroceryRepository) UpdateGrocery(groceryId string, userID string, pa
 	return nil
 }
 
-func (repo *GroceryRepository) DeleteGrocery(groceryId string, userID string, tx *sql.Tx) error {
+func (repo *GroceryRepository) RemoveGroceryItem(groceryId string, userID string, tx *sql.Tx) error {
 	query := fmt.Sprintf(
 		"DELETE FROM %s WHERE id = UUID_TO_BIN(?) AND user_id = UUID_TO_BIN(?)",
 		utils.GROCERY,

@@ -9,9 +9,9 @@ import (
 )
 
 type RepositoryInterface interface {
-	Insert(groceryItem dto.CreateGroceryRequest, tableName string, userID string, tx *sql.Tx) (models.GroceryItem, error)
-	GetAll(ctx context.Context, userID string, tableName string, dbFields []string) ([]models.GroceryItem, error)
-	GetById(ctx context.Context, groceryID string, userID string, dbFields []string) (models.GroceryItem, error)
-	UpdateGrocery(groceryID string, userID string, payload dto.UpdateGroceryRequest, tx *sql.Tx) error
-	DeleteGrocery(groceryID string, userID string, tx *sql.Tx) error
+	Create(groceryItem dto.CreateGroceryRequest, tableName string, userID string, tx *sql.Tx) (models.GroceryItem, error)
+	List(ctx context.Context, userID string, tableName string, dbFields []string) ([]models.GroceryItem, error)
+	GetByID(ctx context.Context, groceryID string, userID string, dbFields []string) (models.GroceryItem, error)
+	Update(groceryID string, userID string, payload dto.UpdateGroceryRequest, tx *sql.Tx) error
+	RemoveGroceryItem(groceryID string, userID string, tx *sql.Tx) error
 }

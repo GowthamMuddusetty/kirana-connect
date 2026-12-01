@@ -1,12 +1,14 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
 
+	"github.com/GowthamMuddusetty/kirana-connect/internal/apperrors"
 	"github.com/GowthamMuddusetty/kirana-connect/internal/dto"
-	"github.com/GowthamMuddusetty/kirana-connect/internal/infra"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/response"
 	grocery_service "github.com/GowthamMuddusetty/kirana-connect/internal/service/grocery_list"
-	"github.com/GowthamMuddusetty/kirana-connect/pkg/utils"
+	"github.com/GowthamMuddusetty/kirana-connect/pkg/logger"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
@@ -19,22 +21,11 @@ func NewGroceryHandler(service grocery_service.GroceryServiceInterface) *Grocery
 	return &GroceryHandler{service: service}
 }
 
-func (h *GroceryHandler) AddGrocery(c *gin.Context) {
-	userID, exists := c.Get("user_id")
-	if !exists {
-		c.JSON(http.StatusUnauthorized, utils.HTTPResponse{
-			Status: http.StatusUnauthorized,
-			Msg:    "unauthorized",
-		})
-		return
-	}
-
-	userIDStr, ok := userID.(string)
-	if !ok || userIDStr == "" {
-		c.JSON(http.StatusUnauthorized, utils.HTTPResponse{
-			Status: http.StatusUnauthorized,
-			Msg:    "unauthorized",
-		})
+func (h *GroceryHandler) CreateGroceryItem(c *gin.Context) {
+	userID := c.GetString("user_id")
+	if userID == "" {
+		response.Error(c, http.StatusUnauthorized,
+			apperrors.CodeUnauthorized, "unauthorized")
 		return
 	}
 
@@ -44,92 +35,75 @@ func (h *GroceryHandler) AddGrocery(c *gin.Context) {
 		return
 	}
 
-	tx, err := infra.BeginTransaction(c)
+	if err := h.service.CreateGroceryItem(c.Request.Context(), req, userID); err != nil {
+		logger.Logger.Errorf("failed to create grocery item: %v", err)
+		respondWithInternalServerError(c)
+		return
+	}
+
+	response.Success(c, http.StatusCreated, "grocery item created successfully", nil, nil)
+}
+
+func (h *GroceryHandler) ListGroceryItems(c *gin.Context) {
+	userID := c.GetString("user_id")
+	if userID == "" {
+		response.Error(c, http.StatusUnauthorized,
+			apperrors.CodeUnauthorized, "unauthorized")
+		return
+	}
+
+	items, err := h.service.ListGroceryItems(c.Request.Context(), userID)
 	if err != nil {
-		respondWithTransactionError(c, err)
-		return
-	}
-	defer infra.Recover(c, tx)
-
-	resp := h.service.AddGrocery(req, userIDStr, tx)
-	if err := infra.HandleTransaction(resp.Status, http.StatusCreated, tx); err != nil {
-		respondWithTransactionCompletionError(c, err)
+		logger.Logger.Errorf("failed to get grocery list: %v", err)
+		respondWithInternalServerError(c)
 		return
 	}
 
-	c.JSON(resp.Status, resp)
+	response.Success(c, http.StatusOK,
+		"grocery items list fetched successfully", items,
+		&response.Meta{
+			TotalCount: int64(len(items)),
+		})
 }
 
-func (h *GroceryHandler) GetGroceryList(c *gin.Context) {
-	userID, exists := c.Get("user_id")
-	if !exists {
-		c.JSON(http.StatusUnauthorized, utils.HTTPResponse{
-			Status: http.StatusUnauthorized,
-			Msg:    "unauthorized",
-		})
-		return
-	}
-
-	userIDStr, ok := userID.(string)
-	if !ok || userIDStr == "" {
-		c.JSON(http.StatusUnauthorized, utils.HTTPResponse{
-			Status: http.StatusUnauthorized,
-			Msg:    "unauthorized",
-		})
-		return
-	}
-
-	resp := h.service.GetGroceryList(c.Request.Context(), userIDStr)
-
-	c.JSON(resp.Status, resp)
-}
-
-func (h *GroceryHandler) GetGroceryByID(c *gin.Context) {
-	userID, exists := c.Get("user_id")
-	if !exists {
-		c.JSON(http.StatusUnauthorized, utils.HTTPResponse{
-			Status: http.StatusUnauthorized,
-			Msg:    "unauthorized",
-		})
-		return
-	}
-
-	userIDStr, ok := userID.(string)
-	if !ok || userIDStr == "" {
-		c.JSON(http.StatusUnauthorized, utils.HTTPResponse{
-			Status: http.StatusUnauthorized,
-			Msg:    "unauthorized",
-		})
+func (h *GroceryHandler) GetGroceryItemByID(c *gin.Context) {
+	userID := c.GetString("user_id")
+	if userID == "" {
+		response.Error(c, http.StatusUnauthorized,
+			apperrors.CodeUnauthorized, "unauthorized")
 		return
 	}
 
 	id := c.Param("id")
 	if _, err := uuid.Parse(id); err != nil {
-		c.JSON(http.StatusBadRequest, utils.HTTPResponse{Msg: "invalid grocery ID", Status: http.StatusBadRequest})
+		response.Error(c, http.StatusBadRequest,
+			apperrors.CodeInvalidRequest, "invalid grocery ID")
 		return
 	}
 
-	resp := h.service.GetGroceryById(c.Request.Context(), id, userIDStr)
+	item, err := h.service.GetGroceryItemByID(
+		c.Request.Context(), id, userID,
+	)
+	if err != nil {
+		if errors.Is(err, apperrors.ErrGroceryItemNotFound) {
+			response.Error(c, http.StatusNotFound,
+				apperrors.CodeGroceryNotFound, "grocery item not found")
+			return
+		}
 
-	c.JSON(resp.Status, resp)
+		logger.Logger.Errorf("failed to get grocery item: %v", err)
+		respondWithInternalServerError(c)
+		return
+	}
+
+	response.Success(c, http.StatusOK, "grocery item fetched successfully", item, nil)
 }
 
-func (h *GroceryHandler) UpdateGrocery(c *gin.Context) {
-	userID, exists := c.Get("user_id")
-	if !exists {
-		c.JSON(http.StatusUnauthorized, utils.HTTPResponse{
-			Status: http.StatusUnauthorized,
-			Msg:    "unauthorized",
-		})
-		return
-	}
-
-	userIDStr, ok := userID.(string)
-	if !ok || userIDStr == "" {
-		c.JSON(http.StatusUnauthorized, utils.HTTPResponse{
-			Status: http.StatusUnauthorized,
-			Msg:    "unauthorized",
-		})
+func (h *GroceryHandler) UpdateGroceryItem(c *gin.Context) {
+	userID := c.GetString("user_id")
+	if userID == "" {
+		response.Error(c, http.StatusUnauthorized,
+			apperrors.CodeUnauthorized, "unauthorized")
 		return
 	}
 
@@ -140,69 +114,65 @@ func (h *GroceryHandler) UpdateGrocery(c *gin.Context) {
 	}
 
 	if req == (dto.UpdateGroceryRequest{}) {
-		c.JSON(http.StatusBadRequest, utils.HTTPResponse{Msg: "empty update payload", Status: http.StatusBadRequest})
+		response.Error(c, http.StatusBadRequest,
+			apperrors.CodeInvalidRequest, "empty update payload")
 		return
 	}
 
 	id := c.Param("id")
 	if _, err := uuid.Parse(id); err != nil {
-		c.JSON(http.StatusBadRequest, utils.HTTPResponse{Msg: "invalid grocery ID", Status: http.StatusBadRequest})
+		response.Error(c, http.StatusBadRequest,
+			apperrors.CodeInvalidRequest, "invalid grocery ID")
 		return
 	}
 
-	tx, err := infra.BeginTransaction(c)
-	if err != nil {
-		respondWithTransactionError(c, err)
+	if err := h.service.UpdateGroceryItem(
+		c.Request.Context(), id, userID, req,
+	); err != nil {
+		if errors.Is(err, apperrors.ErrGroceryItemNotFound) {
+			response.Error(c, http.StatusNotFound,
+				apperrors.CodeGroceryNotFound, "grocery item not found")
+			return
+		}
+
+		logger.Logger.Errorf("failed to update grocery: %v", err)
+		respondWithInternalServerError(c)
 		return
 	}
-	defer infra.Recover(c, tx)
 
-	resp := h.service.UpdateGrocery(id, userIDStr, req, tx)
-
-	if err := infra.HandleTransaction(resp.Status, http.StatusOK, tx); err != nil {
-		respondWithTransactionCompletionError(c, err)
-		return
-	}
-	c.JSON(resp.Status, resp)
+	response.Success(c, http.StatusOK,
+		"grocery updated successfully", nil, nil)
 }
 
-func (h *GroceryHandler) DeleteGrocery(c *gin.Context) {
-	userID, exists := c.Get("user_id")
-	if !exists {
-		c.JSON(http.StatusUnauthorized, utils.HTTPResponse{
-			Status: http.StatusUnauthorized,
-			Msg:    "unauthorized",
-		})
-		return
-	}
-
-	userIDStr, ok := userID.(string)
-	if !ok || userIDStr == "" {
-		c.JSON(http.StatusUnauthorized, utils.HTTPResponse{
-			Status: http.StatusUnauthorized,
-			Msg:    "unauthorized",
-		})
+func (h *GroceryHandler) RemoveGroceryItem(c *gin.Context) {
+	userID := c.GetString("user_id")
+	if userID == "" {
+		response.Error(c, http.StatusUnauthorized,
+			apperrors.CodeUnauthorized, "unauthorized")
 		return
 	}
 
 	id := c.Param("id")
 	if _, err := uuid.Parse(id); err != nil {
-		c.JSON(http.StatusBadRequest, utils.HTTPResponse{Msg: "invalid grocery ID", Status: http.StatusBadRequest})
+		response.Error(c, http.StatusBadRequest,
+			apperrors.CodeInvalidRequest, "invalid grocery ID")
 		return
 	}
 
-	tx, err := infra.BeginTransaction(c)
-	if err != nil {
-		respondWithTransactionError(c, err)
+	if err := h.service.RemoveGroceryItem(
+		c.Request.Context(), id, userID,
+	); err != nil {
+		if errors.Is(err, apperrors.ErrGroceryItemNotFound) {
+			response.Error(c, http.StatusNotFound,
+				apperrors.CodeGroceryNotFound, "grocery item not found")
+			return
+		}
+
+		logger.Logger.Errorf("failed to remove grocery: %v", err)
+		respondWithInternalServerError(c)
 		return
 	}
-	defer infra.Recover(c, tx)
 
-	resp := h.service.DeleteGrocery(id, userIDStr, tx)
-
-	if err := infra.HandleTransaction(resp.Status, http.StatusOK, tx); err != nil {
-		respondWithTransactionCompletionError(c, err)
-		return
-	}
-	c.JSON(resp.Status, resp)
+	response.Success(c, http.StatusOK,
+		"grocery removed successfully", nil, nil)
 }

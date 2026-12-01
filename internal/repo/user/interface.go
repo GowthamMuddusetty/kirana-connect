@@ -14,5 +14,4 @@ type RepositoryInterface interface {
 	GetById(ctx context.Context, userID string) (models.User, error)
 	GetByEmail(ctx context.Context, email string) (models.User, error)
 	UpdateUser(userID string, payload dto.UpdateUserRequest, tx *sql.Tx) error
-	DeleteUser(userID string, tx *sql.Tx) error
 }
