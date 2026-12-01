@@ -200,23 +200,3 @@ func (repo *UserRepository) UpdateUser(userID string, payload dto.UpdateUserRequ
 
 	return nil
 }
-
-func (repo *UserRepository) DeleteUser(userID string, tx *sql.Tx) error {
-	query := fmt.Sprintf("DELETE FROM %s WHERE id = UUID_TO_BIN(?)", utils.USERS)
-
-	res, err := tx.Exec(query, userID)
-	if err != nil {
-		return fmt.Errorf("failed to delete user: %w", err)
-	}
-
-	rows, err := res.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("failed to get rows affected: %w", err)
-	}
-
-	if rows != 1 {
-		return fmt.Errorf("no user found for id: %s", userID)
-	}
-
-	return nil
-}

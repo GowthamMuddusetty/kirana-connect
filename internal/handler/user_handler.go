@@ -6,10 +6,9 @@ import (
 
 	"github.com/GowthamMuddusetty/kirana-connect/internal/apperrors"
 	"github.com/GowthamMuddusetty/kirana-connect/internal/dto"
-	"github.com/GowthamMuddusetty/kirana-connect/internal/infra"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/response"
 	user_service "github.com/GowthamMuddusetty/kirana-connect/internal/service/user"
 	"github.com/GowthamMuddusetty/kirana-connect/pkg/logger"
-	"github.com/GowthamMuddusetty/kirana-connect/pkg/utils"
 	"github.com/gin-gonic/gin"
 )
 
@@ -29,8 +28,25 @@ func (h *UserHandler) Login(c *gin.Context) {
 		return
 	}
 
-	resp := h.service.Login(c.Request.Context(), req)
-	c.JSON(resp.Status, resp)
+	tokens, err := h.service.Login(c.Request.Context(), req)
+	if err != nil {
+		switch {
+		case errors.Is(err, apperrors.ErrInvalidCredentials):
+			response.Error(c, http.StatusUnauthorized,
+				apperrors.CodeInvalidCredentials, "invalid email or password")
+
+		case errors.Is(err, apperrors.ErrAccountInactive):
+			response.Error(c, http.StatusForbidden,
+				apperrors.CodeAccountInactive, "your account is inactive")
+
+		default:
+			logger.Logger.Errorf("failed to login: %v", err)
+			respondWithInternalServerError(c)
+		}
+		return
+	}
+
+	response.Success(c, http.StatusOK, "login successful", tokens, nil)
 }
 
 func (h *UserHandler) Register(c *gin.Context) {
@@ -47,56 +63,54 @@ func (h *UserHandler) Register(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusCreated, utils.HTTPResponse{
-		Msg:    "user registered successfully",
-		Status: http.StatusCreated,
-	})
+	response.Success(c, http.StatusCreated,
+		"user registered successfully", nil, nil)
 }
 
 func (h *UserHandler) GetAllUsers(c *gin.Context) {
-	resp := h.service.GetAllUsers(c.Request.Context())
-	c.JSON(resp.Status, resp)
+	users, err := h.service.GetAllUsers(c.Request.Context())
+	if err != nil {
+		logger.Logger.Errorf("failed to get users: %v", err)
+		respondWithInternalServerError(c)
+		return
+	}
+
+	response.Success(c, http.StatusOK,
+		"users fetched successfully", users,
+		&response.Meta{
+			TotalCount: int64(len(users)),
+		})
 }
 
 func (h *UserHandler) GetUserByID(c *gin.Context) {
-	userID, exists := c.Get("user_id")
-	if !exists {
-		c.JSON(http.StatusUnauthorized, utils.HTTPResponse{
-			Status: http.StatusUnauthorized,
-			Msg:    "unauthorized",
-		})
+	userID := c.GetString("user_id")
+	if userID == "" {
+		response.Error(c, http.StatusUnauthorized,
+			apperrors.CodeUnauthorized, "unauthorized")
 		return
 	}
 
-	userIDStr, ok := userID.(string)
-	if !ok || userIDStr == "" {
-		c.JSON(http.StatusUnauthorized, utils.HTTPResponse{
-			Status: http.StatusUnauthorized,
-			Msg:    "unauthorized",
-		})
+	user, err := h.service.GetUserById(c.Request.Context(), userID)
+	if err != nil {
+		if errors.Is(err, apperrors.ErrUserNotFound) {
+			response.Error(c, http.StatusNotFound,
+				apperrors.CodeUserNotFound, "user not found")
+			return
+		}
+
+		logger.Logger.Errorf("failed to get user: %v", err)
+		respondWithInternalServerError(c)
 		return
 	}
 
-	resp := h.service.GetUserById(c.Request.Context(), userIDStr)
-	c.JSON(resp.Status, resp)
+	response.Success(c, http.StatusOK, "user profile fetched successfully", user, nil)
 }
 
 func (h *UserHandler) UpdateUser(c *gin.Context) {
-	userID, exists := c.Get("user_id")
-	if !exists {
-		c.JSON(http.StatusUnauthorized, utils.HTTPResponse{
-			Status: http.StatusUnauthorized,
-			Msg:    "unauthorized",
-		})
-		return
-	}
-
-	userIDStr, ok := userID.(string)
-	if !ok || userIDStr == "" {
-		c.JSON(http.StatusUnauthorized, utils.HTTPResponse{
-			Status: http.StatusUnauthorized,
-			Msg:    "unauthorized",
-		})
+	userID := c.GetString("user_id")
+	if userID == "" {
+		response.Error(c, http.StatusUnauthorized,
+			apperrors.CodeUnauthorized, "unauthorized")
 		return
 	}
 
@@ -107,57 +121,17 @@ func (h *UserHandler) UpdateUser(c *gin.Context) {
 	}
 
 	if req == (dto.UpdateUserRequest{}) {
-		c.JSON(http.StatusBadRequest, utils.HTTPResponse{Msg: "empty update payload", Status: http.StatusBadRequest})
+		response.Error(c, http.StatusBadRequest, apperrors.CodeInvalidRequest, "empty update payload")
 		return
 	}
 
-	tx, err := infra.BeginTransaction(c)
-	if err != nil {
-		respondWithTransactionError(c, err)
-		return
-	}
-	defer infra.Recover(c, tx)
-
-	resp := h.service.UpdateUser(userIDStr, req, tx)
-	if err := infra.HandleTransaction(resp.Status, http.StatusOK, tx); err != nil {
-		respondWithTransactionCompletionError(c, err)
-		return
-	}
-	c.JSON(resp.Status, resp)
-}
-
-func (h *UserHandler) DeleteUser(c *gin.Context) {
-	userID, exists := c.Get("user_id")
-	if !exists {
-		c.JSON(http.StatusUnauthorized, utils.HTTPResponse{
-			Status: http.StatusUnauthorized,
-			Msg:    "unauthorized",
-		})
+	if err := h.service.UpdateUser(c.Request.Context(), userID, req); err != nil {
+		logger.Logger.Errorf("failed to update user: %v", err)
+		respondWithInternalServerError(c)
 		return
 	}
 
-	userIDStr, ok := userID.(string)
-	if !ok || userIDStr == "" {
-		c.JSON(http.StatusUnauthorized, utils.HTTPResponse{
-			Status: http.StatusUnauthorized,
-			Msg:    "unauthorized",
-		})
-		return
-	}
-
-	tx, err := infra.BeginTransaction(c)
-	if err != nil {
-		respondWithTransactionError(c, err)
-		return
-	}
-	defer infra.Recover(c, tx)
-
-	resp := h.service.DeleteUser(userIDStr, tx)
-	if err := infra.HandleTransaction(resp.Status, http.StatusOK, tx); err != nil {
-		respondWithTransactionCompletionError(c, err)
-		return
-	}
-	c.JSON(resp.Status, resp)
+	response.Success(c, http.StatusOK, "user updated successfully", nil, nil)
 }
 
 func (h *UserHandler) Refresh(c *gin.Context) {
@@ -171,10 +145,9 @@ func (h *UserHandler) Refresh(c *gin.Context) {
 	tokens, err := h.service.Refresh(c.Request.Context(), req)
 	if err != nil {
 		if errors.Is(err, apperrors.ErrInvalidRefreshToken) {
-			c.JSON(http.StatusUnauthorized, utils.HTTPResponse{
-				Status: http.StatusUnauthorized,
-				Msg:    "invalid or expired refresh token",
-			})
+			response.Error(c, http.StatusUnauthorized,
+				apperrors.CodeInvalidToken,
+				"invalid or expired refresh token")
 			return
 		}
 
@@ -183,11 +156,7 @@ func (h *UserHandler) Refresh(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, utils.HTTPResponse{
-		Status: http.StatusOK,
-		Msg:    "tokens refreshed successfully",
-		Data:   tokens,
-	})
+	response.Success(c, http.StatusOK, "tokens refreshed successfully", tokens, nil)
 }
 
 func (h *UserHandler) Logout(c *gin.Context) {
@@ -204,8 +173,5 @@ func (h *UserHandler) Logout(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, utils.HTTPResponse{
-		Status: http.StatusOK,
-		Msg:    "logged out successfully",
-	})
+	response.Success(c, http.StatusOK, "logged out successfully", nil, nil)
 }

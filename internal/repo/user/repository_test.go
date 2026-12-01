@@ -76,25 +76,3 @@ func TestUserRepository_GetById(t *testing.T) {
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }
-
-func TestUserRepository_DeleteUser(t *testing.T) {
-	db, mock, _ := sqlmock.New()
-	defer func() { _ = db.Close() }()
-	repo := &UserRepository{DB: db}
-	userID := "uuid-123"
-
-	t.Run("Success", func(t *testing.T) {
-		mock.ExpectBegin()
-		mock.ExpectExec(regexp.QuoteMeta(fmt.Sprintf("DELETE FROM %s", utils.USERS))).
-			WithArgs(userID).
-			WillReturnResult(sqlmock.NewResult(0, 1))
-		mock.ExpectCommit()
-
-		tx, _ := db.Begin()
-		err := repo.DeleteUser(userID, tx)
-		_ = tx.Commit()
-
-		assert.NoError(t, err)
-		assert.NoError(t, mock.ExpectationsWereMet())
-	})
-}

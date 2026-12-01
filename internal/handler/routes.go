@@ -34,16 +34,15 @@ func SetupRoutes(
 	{
 		users.GET("/me", userHandler.GetUserByID)
 		users.PATCH("/me", userHandler.UpdateUser)
-		users.DELETE("/me", userHandler.DeleteUser)
 	}
 
 	// Grocery routes
 	groceries := protected.Group("/groceries")
 	{
-		groceries.POST("", groceryHandler.AddGrocery)
-		groceries.GET("", groceryHandler.GetGroceryList)
-		groceries.GET("/:id", groceryHandler.GetGroceryByID)
-		groceries.PATCH("/:id", groceryHandler.UpdateGrocery)
-		groceries.DELETE("/:id", groceryHandler.DeleteGrocery)
+		groceries.POST("", groceryHandler.CreateGroceryItem)
+		groceries.GET("", groceryHandler.ListGroceryItems)
+		groceries.GET("/:id", groceryHandler.GetGroceryItemByID)
+		groceries.PATCH("/:id", groceryHandler.UpdateGroceryItem)
+		groceries.DELETE("/:id", groceryHandler.RemoveGroceryItem)
 	}
 }

@@ -6,27 +6,19 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/GowthamMuddusetty/kirana-connect/pkg/logger"
-	"github.com/GowthamMuddusetty/kirana-connect/pkg/utils"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/apperrors"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/response"
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
 )
 
-func respondWithTransactionError(c *gin.Context, err error) {
-	logger.Logger.Errorf("failed to begin transaction: %v", err)
-	respondWithInternalServerError(c)
-}
-
-func respondWithTransactionCompletionError(c *gin.Context, err error) {
-	logger.Logger.Errorf("failed to complete transaction: %v", err)
-	respondWithInternalServerError(c)
-}
-
 func respondWithInternalServerError(c *gin.Context) {
-	c.JSON(http.StatusInternalServerError, utils.HTTPResponse{
-		Msg:    "internal server error",
-		Status: http.StatusInternalServerError,
-	})
+	response.Error(
+		c,
+		http.StatusInternalServerError,
+		apperrors.CodeInternalError,
+		"internal server error",
+	)
 }
 
 func respondWithBindingError(c *gin.Context, err error) {
@@ -60,10 +52,12 @@ func respondWithBindingError(c *gin.Context, err error) {
 		message = strings.Join(messages, ", ")
 	}
 
-	c.JSON(http.StatusBadRequest, utils.HTTPResponse{
-		Msg:    message,
-		Status: http.StatusBadRequest,
-	})
+	response.Error(
+		c,
+		http.StatusBadRequest,
+		apperrors.CodeInvalidRequest,
+		message,
+	)
 }
 
 func toJSONFieldName(field string) string {
