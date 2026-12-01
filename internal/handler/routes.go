@@ -2,6 +2,7 @@ package handler
 
 import (
 	"github.com/GowthamMuddusetty/kirana-connect/internal/middleware"
+	sessionrepo "github.com/GowthamMuddusetty/kirana-connect/internal/repo/session"
 	userrepo "github.com/GowthamMuddusetty/kirana-connect/internal/repo/user"
 	"github.com/gin-gonic/gin"
 )
@@ -10,7 +11,8 @@ func SetupRoutes(
 	router *gin.Engine,
 	groceryHandler *GroceryHandler,
 	userHandler *UserHandler,
-	repo userrepo.RepositoryInterface,
+	userRepo userrepo.RepositoryInterface,
+	sessionRepo sessionrepo.SessionRepositoryInterface,
 ) {
 	v1 := router.Group("/api/v1")
 
@@ -25,7 +27,7 @@ func SetupRoutes(
 
 	// Protected routes
 	protected := v1.Group("")
-	protected.Use(middleware.AuthMiddleware(repo))
+	protected.Use(middleware.AuthMiddleware(userRepo, sessionRepo))
 
 	// User routes
 	users := protected.Group("/users")

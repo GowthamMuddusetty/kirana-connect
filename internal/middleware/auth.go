@@ -1,19 +1,26 @@
 package middleware
 
 import (
+	"database/sql"
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/GowthamMuddusetty/kirana-connect/internal/apperrors"
 	"github.com/GowthamMuddusetty/kirana-connect/internal/models"
+	sessionrepo "github.com/GowthamMuddusetty/kirana-connect/internal/repo/session"
 	userrepo "github.com/GowthamMuddusetty/kirana-connect/internal/repo/user"
 	"github.com/GowthamMuddusetty/kirana-connect/pkg/jwt"
+	"github.com/GowthamMuddusetty/kirana-connect/pkg/logger"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
 
-func AuthMiddleware(repo userrepo.RepositoryInterface) gin.HandlerFunc {
+func AuthMiddleware(
+	repo userrepo.RepositoryInterface,
+	sessionRepo sessionrepo.SessionRepositoryInterface,
+) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		authHeader := c.GetHeader("Authorization")
 		if authHeader == "" {
@@ -47,8 +54,42 @@ func AuthMiddleware(repo userrepo.RepositoryInterface) gin.HandlerFunc {
 			return
 		}
 
+		sessionID, ok := claims["session_id"].(string)
+		if !ok || uuid.Validate(sessionID) != nil {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
+				"message": "invalid session ID",
+			})
+			return
+		}
+
+		session, err := sessionRepo.GetByID(c.Request.Context(), sessionID)
+		if err != nil {
+			logger.Logger.Errorf("failed to fetch session: %v", err)
+			if errors.Is(err, sql.ErrNoRows) {
+				c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
+					"message": "invalid session",
+				})
+				return
+			}
+
+			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{
+				"message": "internal server error",
+			})
+			return
+		}
+
+		if session.RevokedAt != nil ||
+			session.UserID != userID ||
+			!session.ExpiresAt.After(time.Now()) {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
+				"message": "invalid or expired session",
+			})
+			return
+		}
+
 		user, err := repo.GetById(c.Request.Context(), userID)
 		if err != nil {
+			logger.Logger.Errorf("failed to fetch user: %v", err)
 			if errors.Is(err, apperrors.ErrUserNotFound) {
 				c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
 					"message": "user not found",

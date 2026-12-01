@@ -12,3 +12,9 @@ type UpdateUserRequest struct {
 	Email *string `json:"email,omitempty" binding:"omitempty,email,max=255"`
 	Phone *string `json:"phone,omitempty" binding:"omitempty,notblank,max=15"`
 }
+
+type UserProfileResponse struct {
+	Name  string `json:"name"`
+	Email string `json:"email"`
+	Phone string `json:"phone"`
+}

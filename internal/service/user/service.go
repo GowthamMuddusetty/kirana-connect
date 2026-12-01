@@ -27,15 +27,15 @@ const internalServerErrorMessage = "internal server error"
 
 type UserService struct {
 	UserRepo         userrepo.RepositoryInterface
-	refreshTokenRepo refreshtokenrepo.RepositoryInterface
-	sessionRepo      sessionrepo.RepositoryInterface
+	refreshTokenRepo refreshtokenrepo.RefreshTokenRepositoryInterface
+	sessionRepo      sessionrepo.SessionRepositoryInterface
 	txManager        *infra.TransactionManager
 }
 
 func NewUserService(
 	repo userrepo.RepositoryInterface,
-	refreshTokenRepo refreshtokenrepo.RepositoryInterface,
-	sessionRepo sessionrepo.RepositoryInterface,
+	refreshTokenRepo refreshtokenrepo.RefreshTokenRepositoryInterface,
+	sessionRepo sessionrepo.SessionRepositoryInterface,
 	txManager *infra.TransactionManager,
 ) *UserService {
 	return &UserService{
@@ -74,7 +74,9 @@ func (s *UserService) Login(ctx context.Context, payload dto.LoginRequest) utils
 		}
 	}
 
-	accessToken, err := jwt.GenerateAccessToken(user.ID, user.Email)
+	sessionID := uuid.NewString()
+
+	accessToken, err := jwt.GenerateAccessToken(user.ID, user.Email, sessionID)
 	if err != nil {
 		return utils.HTTPResponse{
 			Status: http.StatusInternalServerError,
@@ -107,8 +109,6 @@ func (s *UserService) Login(ctx context.Context, payload dto.LoginRequest) utils
 	}
 
 	sessionExpiresAt := time.Now().Add(sessionExpiry)
-
-	sessionID := uuid.NewString()
 
 	err = s.txManager.WithinTransaction(ctx, func(tx *sql.Tx) error {
 		if err := s.sessionRepo.Create(ctx, tx, models.Session{
@@ -196,9 +196,13 @@ func (s *UserService) GetUserById(ctx context.Context, userID string) utils.HTTP
 	}
 
 	return utils.HTTPResponse{
-		Msg:        "user",
-		Status:     http.StatusOK,
-		Data:       user,
+		Msg:    "user profile fetched successfully",
+		Status: http.StatusOK,
+		Data: dto.UserProfileResponse{
+			Name:  user.Name,
+			Email: user.Email,
+			Phone: user.Phone,
+		},
 		TotalCount: 1,
 	}
 }
@@ -285,7 +289,7 @@ func (s *UserService) Refresh(
 	}
 
 	// 4. Generate a new access token and refresh token.
-	accessToken, err := jwt.GenerateAccessToken(user.ID, user.Email)
+	accessToken, err := jwt.GenerateAccessToken(user.ID, user.Email, token.SessionID)
 	if err != nil {
 		return dto.LoginResponse{}, err
 	}
