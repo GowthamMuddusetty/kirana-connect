@@ -7,7 +7,7 @@ import (
 	"github.com/GowthamMuddusetty/kirana-connect/internal/models"
 )
 
-type RepositoryInterface interface {
+type RefreshTokenRepositoryInterface interface {
 	CreateWithTx(ctx context.Context, tx *sql.Tx, token models.RefreshToken) error
 	GetByHash(ctx context.Context, tokenHash [32]byte) (models.RefreshToken, error)
 	RevokeForRotation(ctx context.Context, tx *sql.Tx, tokenHash [32]byte) (bool, error)

@@ -54,7 +54,7 @@ func main() {
 	groceryHandler := handler.NewGroceryHandler(groceryService)
 	userHandler := handler.NewUserHandler(userService)
 
-	handler.SetupRoutes(router, groceryHandler, userHandler, userRepo)
+	handler.SetupRoutes(router, groceryHandler, userHandler, userRepo, sessionRepo)
 
 	port := config.Config.AppPort
 	logger.Logger.Infof("KiranaConnect API Server running on :%s", port)

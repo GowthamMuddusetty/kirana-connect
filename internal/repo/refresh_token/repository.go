@@ -7,15 +7,15 @@ import (
 	"github.com/GowthamMuddusetty/kirana-connect/internal/models"
 )
 
-type Repository struct {
+type RefreshTokenRepository struct {
 	db *sql.DB
 }
 
-func NewRepository(db *sql.DB) *Repository {
-	return &Repository{db: db}
+func NewRepository(db *sql.DB) *RefreshTokenRepository {
+	return &RefreshTokenRepository{db: db}
 }
 
-func (r *Repository) GetByHash(ctx context.Context, tokenHash [32]byte) (models.RefreshToken, error) {
+func (r *RefreshTokenRepository) GetByHash(ctx context.Context, tokenHash [32]byte) (models.RefreshToken, error) {
 	query := `SELECT BIN_TO_UUID(id),
                  BIN_TO_UUID(user_id),
                  BIN_TO_UUID(session_id),
@@ -45,7 +45,7 @@ func (r *Repository) GetByHash(ctx context.Context, tokenHash [32]byte) (models.
 	return token, nil
 }
 
-func (r *Repository) RevokeForRotation(ctx context.Context, tx *sql.Tx, tokenHash [32]byte) (bool, error) {
+func (r *RefreshTokenRepository) RevokeForRotation(ctx context.Context, tx *sql.Tx, tokenHash [32]byte) (bool, error) {
 	query := `UPDATE refresh_tokens
               SET revoked_at = CURRENT_TIMESTAMP,
 			  	revocation_reason = ?
@@ -66,7 +66,7 @@ func (r *Repository) RevokeForRotation(ctx context.Context, tx *sql.Tx, tokenHas
 	return rows == 1, nil
 }
 
-func (r *Repository) CreateWithTx(ctx context.Context, tx *sql.Tx, token models.RefreshToken) error {
+func (r *RefreshTokenRepository) CreateWithTx(ctx context.Context, tx *sql.Tx, token models.RefreshToken) error {
 	query := `INSERT INTO refresh_tokens
               (user_id, session_id, token_hash, expires_at)
               VALUES (UUID_TO_BIN(?), UUID_TO_BIN(?), ?, ?)`
@@ -83,7 +83,7 @@ func (r *Repository) CreateWithTx(ctx context.Context, tx *sql.Tx, token models.
 	return err
 }
 
-func (r *Repository) RevokeSessionWithTx(
+func (r *RefreshTokenRepository) RevokeSessionWithTx(
 	ctx context.Context,
 	tx *sql.Tx,
 	sessionID string,

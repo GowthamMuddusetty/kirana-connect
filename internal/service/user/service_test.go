@@ -68,6 +68,11 @@ func (m *mockSessionRepository) GetByIDForUpdate(ctx context.Context, tx *sql.Tx
 	return args.Get(0).(models.Session), args.Error(1)
 }
 
+func (m *mockSessionRepository) GetByID(ctx context.Context, id string) (models.Session, error) {
+	args := m.Called(ctx, id)
+	return args.Get(0).(models.Session), args.Error(1)
+}
+
 func (m *mockSessionRepository) Revoke(ctx context.Context, tx *sql.Tx, id, reason string) error {
 	return m.Called(ctx, tx, id, reason).Error(0)
 }
@@ -382,6 +387,7 @@ func TestGetUserById_Success(t *testing.T) {
 		ID:    userID,
 		Name:  "Chintu",
 		Email: "chintu@example.com",
+		Phone: "1234567890",
 	}
 
 	// Setup expectation
@@ -392,7 +398,11 @@ func TestGetUserById_Success(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, 200, resp.Status)
-	assert.Equal(t, expectedUser, resp.Data)
+	assert.Equal(t, dto.UserProfileResponse{
+		Name:  expectedUser.Name,
+		Email: expectedUser.Email,
+		Phone: expectedUser.Phone,
+	}, resp.Data)
 	mockRepo.AssertExpectations(t)
 }
 

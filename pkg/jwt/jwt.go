@@ -8,18 +8,19 @@ import (
 	jwt "github.com/golang-jwt/jwt/v5"
 )
 
-func GenerateAccessToken(userID, email string) (string, error) {
+func GenerateAccessToken(userID, email, sessionID string) (string, error) {
 	expiry, err := time.ParseDuration(config.Config.JWTAccessExpiry)
 	if err != nil {
 		return "", err
 	}
 
 	claims := jwt.MapClaims{
-		"user_id": userID,
-		"email":   email,
-		"type":    "access",
-		"exp":     time.Now().Add(expiry).Unix(),
-		"iat":     time.Now().Unix(),
+		"user_id":    userID,
+		"session_id": sessionID,
+		"email":      email,
+		"type":       "access",
+		"exp":        time.Now().Add(expiry).Unix(),
+		"iat":        time.Now().Unix(),
 	}
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
