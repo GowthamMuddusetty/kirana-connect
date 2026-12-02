@@ -73,3 +73,14 @@ $bytes = New-Object byte[] 32
 ```
 
 Copy the generated secret into JWT_SECRET in the .env file.
+
+# REST API documentation
+
+The canonical OpenAPI 3.0 specification is `api/swagger.yaml` and can be imported into Postman or Hoppscotch. Configure the server/base URL to your running application when importing.
+
+Swagger UI and the YAML endpoint are disabled by default, including in production. For local use, set `SWAGGER_ENABLED=true` in `.env` and restart the application (recreate the app container when using Docker Compose). Use your configured `APP_PORT`:
+
+- Swagger UI: `http://localhost:<APP_PORT>/swagger/index.html`
+- OpenAPI YAML: `http://localhost:<APP_PORT>/swagger/openapi.yaml`
+
+The UI loads pinned Swagger UI assets from jsDelivr, so the browser needs access to that CDN. Register and log in using the public endpoints, copy `data.access_token`, then enter it in **Authorize**. The UI sends it as a Bearer token on protected endpoints. Refresh and logout accept the refresh token in the request body.

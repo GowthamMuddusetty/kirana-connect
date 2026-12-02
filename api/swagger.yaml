@@ -1,173 +1,747 @@
 openapi: 3.0.3
 info:
-  title: Grocery API
+  title: KiranaConnect API
   version: 1.0.0
-  description: API documentation for Grocery application
-
+  description: REST API for accounts, sessions, and user-owned grocery items.
 servers:
-  - url: http://localhost:1305
-
+- url: /
+  description: Current server; when importing, configure the application base URL.
+tags:
+- name: Authentication
+- name: Users
+- name: Groceries
 paths:
-  /grocery/list:
-    get:
-      summary: Get all grocery items
-      responses:
-        "200":
-          description: List of groceries
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  _msg:
-                    type: string
-                    example: grocery list
-                  _status:
-                    type: integer
-                    example: 200
-                  _data:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/Grocery"
-                  _totalcount:
-                    type: integer
-                    example: 1
-
-  /grocery/add:
+  /api/v1/auth/register:
     post:
-      summary: Add a new grocery item
+      tags:
+      - Authentication
+      summary: Register an account
+      operationId: register
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                item_name:
-                  type: string
-                  example: Milk
-                quantity:
-                  type: integer
-                  example: 10
-                category:
-                  type: string
-                  example: Dairy
+              $ref: '#/components/schemas/RegisterRequest'
+            example:
+              name: Asha Rao
+              email: asha@example.com
+              phone: '9876543210'
+              password: example-password
       responses:
-        "201":
-          description: Grocery created successfully
+        '201':
+          description: user registered successfully
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  _msg:
-                    type: string
-                    example: grocery created successfully
-                  _status:
-                    type: integer
-                    example: 201
-                  _data:
-                    $ref: "#/components/schemas/Grocery"
-                  _totalcount:
-                    type: integer
-                    example: 1
-
-  /grocery/{id}:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: user registered successfully
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /api/v1/auth/login:
+    post:
+      tags:
+      - Authentication
+      summary: Log in
+      operationId: login
+      description: Returns an access token and a refresh token. Use the access token for protected endpoints.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: asha@example.com
+              password: example-password
+      responses:
+        '200':
+          description: login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+              example:
+                message: login successful
+                data:
+                  access_token: example-access-token
+                  refresh_token: example-refresh-token
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InvalidCredentials'
+        '403':
+          $ref: '#/components/responses/AccountInactive'
+  /api/v1/auth/refresh:
+    post:
+      tags:
+      - Authentication
+      summary: Rotate refresh token
+      operationId: refreshTokens
+      description: On success the previous refresh token is rotated. Save the new refresh token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+            example:
+              refresh_token: example-refresh-token
+      responses:
+        '200':
+          description: tokens refreshed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+              example:
+                message: tokens refreshed successfully
+                data:
+                  access_token: example-access-token
+                  refresh_token: example-refresh-token
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InvalidRefreshToken'
+  /api/v1/auth/logout:
+    post:
+      tags:
+      - Authentication
+      summary: Log out of a session
+      operationId: logout
+      description: Revokes the session and its refresh tokens. An unknown refresh token also returns success.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+            example:
+              refresh_token: example-refresh-token
+      responses:
+        '200':
+          description: logged out successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: logged out successfully
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /api/v1/users/me:
     get:
-      summary: Get grocery item by ID
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-            format: uuid
+      tags:
+      - Users
+      summary: Get current user profile
+      operationId: getMyProfile
+      security:
+      - bearerAuth: []
       responses:
-        "200":
-          description: Grocery item
+        '200':
+          description: user profile fetched successfully
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  _msg:
-                    type: string
-                    example: grocery item
-                  _status:
-                    type: integer
-                    example: 200
-                  _data:
-                    $ref: "#/components/schemas/Grocery"
-                  _totalcount:
-                    type: integer
-                    example: 1
-
+                $ref: '#/components/schemas/ProfileResponse'
+              example:
+                message: user profile fetched successfully
+                data:
+                  name: Asha Rao
+                  email: asha@example.com
+                  phone: '9876543210'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/AccountInactive'
+        '404':
+          $ref: '#/components/responses/UserNotFound'
     patch:
-      summary: Update grocery item by ID
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-            format: uuid
+      tags:
+      - Users
+      summary: Update current user profile
+      operationId: updateMyProfile
+      description: Provide at least one recognized non-null field.
+      security:
+      - bearerAuth: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                item_name:
-                  type: string
-                  example: Curd
-                quantity:
-                  type: integer
-                  example: 12
-                category:
-                  type: string
-                  example: Dairy
+              $ref: '#/components/schemas/UpdateProfileRequest'
+            example:
+              name: Asha Rao
       responses:
-        "200":
-          description: Grocery item updated successfully
+        '200':
+          description: user updated successfully
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  _msg:
-                    type: string
-                    example: "Update successful for ID: 3c95ac5b-2493-48d1-9ce4-fdcbb5ac266c"
-                  _status:
-                    type: integer
-                    example: 200
-                  _data:
-                    type: object
-                    nullable: true
-                    example: null
-                  _totalcount:
-                    type: integer
-                    example: 1
-
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: user updated successfully
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/AccountInactive'
+  /api/v1/groceries:
+    post:
+      tags:
+      - Groceries
+      summary: Create a grocery item
+      operationId: createGroceryItem
+      description: Creates an item owned by the authenticated user. The response does not include the created item.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGroceryRequest'
+            example:
+              item_name: Rice
+              quantity: 2
+              category: Grains
+              price: 100
+      responses:
+        '201':
+          description: grocery item created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: grocery item created successfully
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/AccountInactive'
+    get:
+      tags:
+      - Groceries
+      summary: List grocery items
+      operationId: listGroceryItems
+      description: Returns only the authenticated user’s items. No pagination or query filters are currently supported.
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: grocery items list fetched successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroceryListResponse'
+              example:
+                message: grocery items list fetched successfully
+                data:
+                - id: 123e4567-e89b-42d3-a456-426614174000
+                  item_name: Rice
+                  quantity: 2
+                  category: Grains
+                  added_date: '2026-01-01T10:00:00Z'
+                  price: 100
+                  user_id: 123e4567-e89b-42d3-a456-426614174001
+                meta:
+                  total_count: 1
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/AccountInactive'
+  /api/v1/groceries/{id}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      description: Grocery item UUID.
+      schema:
+        type: string
+        format: uuid
+    get:
+      tags:
+      - Groceries
+      summary: Get a grocery item
+      operationId: getGroceryItemById
+      description: Items owned by another user are treated as not found.
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: grocery item fetched successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroceryResponse'
+              example:
+                message: grocery item fetched successfully
+                data:
+                  id: 123e4567-e89b-42d3-a456-426614174000
+                  item_name: Rice
+                  quantity: 2
+                  category: Grains
+                  added_date: '2026-01-01T10:00:00Z'
+                  price: 100
+                  user_id: 123e4567-e89b-42d3-a456-426614174001
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/AccountInactive'
+        '404':
+          $ref: '#/components/responses/GroceryNotFound'
+    patch:
+      tags:
+      - Groceries
+      summary: Update a grocery item
+      operationId: updateGroceryItem
+      description: Provide at least one recognized non-null field. Items owned by another user are treated as not
+        found.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateGroceryRequest'
+            example:
+              quantity: 3
+              price: 120
+      responses:
+        '200':
+          description: grocery updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: grocery updated successfully
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/AccountInactive'
+        '404':
+          $ref: '#/components/responses/GroceryNotFound'
+    delete:
+      tags:
+      - Groceries
+      summary: Remove a grocery item
+      operationId: removeGroceryItem
+      description: Items owned by another user are treated as not found.
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: grocery removed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: grocery removed successfully
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/AccountInactive'
+        '404':
+          $ref: '#/components/responses/GroceryNotFound'
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
   schemas:
-    Grocery:
+    RegisterRequest:
       type: object
+      required:
+      - name
+      - email
+      - phone
+      - password
       properties:
-        ID:
+        name:
           type: string
-          format: uuid
-          example: 3c95ac5b-2493-48d1-9ce4-fdcbb5ac266c
+          minLength: 1
+          maxLength: 100
+          pattern: \S
+          description: Must contain a non-whitespace character.
+        email:
+          type: string
+          format: email
+          maxLength: 255
+        phone:
+          type: string
+          minLength: 1
+          maxLength: 15
+          pattern: \S
+          description: Must contain a non-whitespace character.
+        password:
+          type: string
+          format: password
+          minLength: 8
+    LoginRequest:
+      type: object
+      required:
+      - email
+      - password
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 255
+        password:
+          type: string
+          format: password
+          minLength: 1
+    RefreshRequest:
+      type: object
+      required:
+      - refresh_token
+      properties:
+        refresh_token:
+          type: string
+          minLength: 1
+    UpdateProfileRequest:
+      type: object
+      minProperties: 1
+      description: At least one recognized non-null field is required.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: \S
+          description: Must contain a non-whitespace character.
+        email:
+          type: string
+          format: email
+          maxLength: 255
+        phone:
+          type: string
+          minLength: 1
+          maxLength: 15
+          pattern: \S
+          description: Must contain a non-whitespace character.
+    CreateGroceryRequest:
+      type: object
+      required:
+      - item_name
+      - quantity
+      - category
+      properties:
         item_name:
           type: string
-          example: Milk
+          minLength: 1
+          maxLength: 255
+          pattern: \S
+          description: Must contain a non-whitespace character.
         quantity:
           type: integer
-          example: 10
+          format: int32
+          minimum: 1
+          maximum: 2147483647
         category:
           type: string
-          example: Dairy
-        AddedDate:
+          minLength: 1
+          maxLength: 100
+          pattern: \S
+          description: Must contain a non-whitespace character.
+        price:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 2147483647
+          description: Integer price; currency and unit are not specified by the API.
+          default: 0
+    UpdateGroceryRequest:
+      type: object
+      minProperties: 1
+      description: At least one recognized non-null field is required.
+      properties:
+        item_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          pattern: \S
+          description: Must contain a non-whitespace character.
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+        category:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: \S
+          description: Must contain a non-whitespace character.
+        price:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 2147483647
+          description: Integer price; currency and unit are not specified by the API.
+    Profile:
+      type: object
+      required:
+      - name
+      - email
+      - phone
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+    Tokens:
+      type: object
+      required:
+      - access_token
+      - refresh_token
+      properties:
+        access_token:
+          type: string
+        refresh_token:
+          type: string
+    GroceryItem:
+      type: object
+      required:
+      - id
+      - item_name
+      - quantity
+      - category
+      - added_date
+      - price
+      - user_id
+      properties:
+        id:
+          type: string
+          format: uuid
+        item_name:
+          type: string
+        quantity:
+          type: integer
+        category:
+          type: string
+        added_date:
           type: string
           format: date-time
-          example: 2025-08-20T17:12:36Z
+        price:
+          type: integer
+        user_id:
+          type: string
+          format: uuid
+    MessageResponse:
+      type: object
+      required:
+      - message
+      properties:
+        message:
+          type: string
+    TokenResponse:
+      allOf:
+      - $ref: '#/components/schemas/MessageResponse'
+      - type: object
+        required:
+        - data
+        properties:
+          data:
+            $ref: '#/components/schemas/Tokens'
+    ProfileResponse:
+      allOf:
+      - $ref: '#/components/schemas/MessageResponse'
+      - type: object
+        required:
+        - data
+        properties:
+          data:
+            $ref: '#/components/schemas/Profile'
+    GroceryResponse:
+      allOf:
+      - $ref: '#/components/schemas/MessageResponse'
+      - type: object
+        required:
+        - data
+        properties:
+          data:
+            $ref: '#/components/schemas/GroceryItem'
+    Meta:
+      type: object
+      required:
+      - total_count
+      properties:
+        total_count:
+          type: integer
+          format: int64
+    GroceryListResponse:
+      allOf:
+      - $ref: '#/components/schemas/MessageResponse'
+      - type: object
+        required:
+        - data
+        - meta
+        properties:
+          data:
+            type: array
+            items:
+              $ref: '#/components/schemas/GroceryItem'
+          meta:
+            $ref: '#/components/schemas/Meta'
+    ErrorResponse:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          type: object
+          required:
+          - code
+          - message
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+  responses:
+    BadRequest:
+      description: Invalid JSON, validation failure, invalid UUID, or empty update.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            invalidRequest:
+              value:
+                error:
+                  code: INVALID_REQUEST
+                  message: invalid request body
+    Unauthorized:
+      description: Missing or invalid access token, user, or session.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            unauthorized:
+              value:
+                error:
+                  code: UNAUTHORIZED
+                  message: missing authorization header
+            invalidToken:
+              value:
+                error:
+                  code: INVALID_TOKEN
+                  message: invalid user ID
+            invalidSession:
+              value:
+                error:
+                  code: INVALID_SESSION
+                  message: invalid or expired session
+    InvalidCredentials:
+      description: Invalid email or password.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            invalidCredentials:
+              value:
+                error:
+                  code: INVALID_CREDENTIALS
+                  message: invalid email or password
+    InvalidRefreshToken:
+      description: Invalid, expired, revoked, or reused refresh token.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            invalidToken:
+              value:
+                error:
+                  code: INVALID_TOKEN
+                  message: invalid or expired refresh token
+    AccountInactive:
+      description: The account is inactive.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            inactive:
+              value:
+                error:
+                  code: ACCOUNT_INACTIVE
+                  message: your account is inactive
+    UserNotFound:
+      description: The user was not found.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            notFound:
+              value:
+                error:
+                  code: USER_NOT_FOUND
+                  message: user not found
+    GroceryNotFound:
+      description: The item does not exist or does not belong to this user.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            notFound:
+              value:
+                error:
+                  code: GROCERY_NOT_FOUND
+                  message: grocery item not found
+    InternalError:
+      description: An internal server error occurred.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            internal:
+              value:
+                error:
+                  code: INTERNAL_SERVER_ERROR
+                  message: internal server error
