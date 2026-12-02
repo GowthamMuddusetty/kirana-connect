@@ -101,36 +101,34 @@ func (repo *GroceryRepository) List(ctx context.Context, userID string, tableNam
 }
 
 func (repo *GroceryRepository) GetByID(ctx context.Context, groceryId string, userID string, dbFields []string) (models.GroceryItem, error) {
-	query := fmt.Sprintf(
-		"SELECT %v FROM %s WHERE id = UUID_TO_BIN(?) AND user_id = UUID_TO_BIN(?)",
-		utils.ConstructDBColumns(dbFields),
-		utils.GROCERY,
-	)
+	query := `
+		SELECT BIN_TO_UUID(id), item_name, quantity,
+		       category, added_date, price, BIN_TO_UUID(user_id)
+		FROM grocery_list
+		WHERE id = UUID_TO_BIN(?) AND user_id = UUID_TO_BIN(?)
+	`
+
 	logger.Logger.Debug(query)
 
 	var groceryItem models.GroceryItem
-	var idBytes, userIDBytes []byte
-	var addedDate time.Time
 
 	err := repo.DB.QueryRowContext(ctx, query, groceryId, userID).Scan(
-		&idBytes,
+		&groceryItem.ID,
 		&groceryItem.ItemName,
 		&groceryItem.Quantity,
 		&groceryItem.Category,
-		&addedDate,
+		&groceryItem.AddedDate,
 		&groceryItem.Price,
-		&userIDBytes,
+		&groceryItem.UserID,
 	)
+
 	if errors.Is(err, sql.ErrNoRows) {
 		return models.GroceryItem{}, apperrors.ErrGroceryItemNotFound
 	}
+
 	if err != nil {
 		return models.GroceryItem{}, fmt.Errorf("failed to fetch record: %w", err)
 	}
-
-	groceryItem.ID = utils.ConvertBinaryToUUID(idBytes)
-	groceryItem.UserID = utils.ConvertBinaryToUUID(userIDBytes)
-	groceryItem.AddedDate = addedDate
 
 	return groceryItem, nil
 }
