@@ -7,6 +7,7 @@ import (
 	"github.com/GowthamMuddusetty/kirana-connect/internal/infra"
 	refreshtokenrepo "github.com/GowthamMuddusetty/kirana-connect/internal/repo/refresh_token"
 	sessionrepo "github.com/GowthamMuddusetty/kirana-connect/internal/repo/session"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/swaggerui"
 	"github.com/GowthamMuddusetty/kirana-connect/migrations"
 	"github.com/GowthamMuddusetty/kirana-connect/pkg/logger"
 
@@ -36,6 +37,7 @@ func main() {
 
 	router := gin.Default()
 	cors.ApplyCORS(router)
+	swaggerui.Register(router, config.Config.SwaggerEnabled)
 
 	userRepo := &userrepo.UserRepository{DB: database.GetClient()}
 	groceryRepo := &grocerylist.GroceryRepository{DB: database.GetClient()}

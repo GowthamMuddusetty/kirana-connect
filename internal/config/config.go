@@ -18,6 +18,7 @@ type AppConfig struct {
 	JWTAccessExpiry       string
 	JWTRefreshExpiry      string
 	SessionAbsoluteExpiry string
+	SwaggerEnabled        bool
 }
 
 var Config AppConfig
@@ -39,6 +40,7 @@ func LoadConfig() AppConfig {
 		JWTAccessExpiry:       getEnv("JWT_ACCESS_EXPIRY", "15m"),
 		JWTRefreshExpiry:      getEnv("JWT_REFRESH_EXPIRY", "168h"),
 		SessionAbsoluteExpiry: getEnv("SESSION_ABSOLUTE_EXPIRY", "720h"),
+		SwaggerEnabled:        getEnv("SWAGGER_ENABLED", "false") == "true",
 	}
 
 	if len(Config.JWTSecret) < 32 {
