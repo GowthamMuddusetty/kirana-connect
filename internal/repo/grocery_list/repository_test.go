@@ -61,27 +61,29 @@ func TestGroceryRepository_GetById(t *testing.T) {
 	db, mock, _ := sqlmock.New()
 	defer func() { _ = db.Close() }()
 	repo := &GroceryRepository{DB: db}
-	groceryID := "grocery-uuid"
-	userID := "user-uuid"
+	groceryID := "123e4567-e89b-42d3-a456-426614174000"
+	userID := "123e4567-e89b-42d3-a456-426614174001"
+	expectedQuery := "SELECT BIN_TO_UUID(id), item_name, quantity, category, added_date, price, BIN_TO_UUID(user_id) FROM grocery_list WHERE id = UUID_TO_BIN(?) AND user_id = UUID_TO_BIN(?)"
 
 	t.Run("Success", func(t *testing.T) {
-		// Note: Binary UUIDs are simulated as byte slices
 		rows := sqlmock.NewRows([]string{"id", "item_name", "quantity", "category", "added_date", "price", "user_id"}).
-			AddRow([]byte(groceryID), "Milk", 2, "Dairy", time.Now(), 60, []byte(userID))
+			AddRow(groceryID, "Milk", 2, "Dairy", time.Now(), 60, userID)
 
-		mock.ExpectQuery(regexp.QuoteMeta("SELECT")).
+		mock.ExpectQuery(regexp.QuoteMeta(expectedQuery)).
 			WithArgs(groceryID, userID).
 			WillReturnRows(rows)
 
 		item, err := repo.GetByID(context.Background(), groceryID, userID, []string{})
 
 		assert.NoError(t, err)
+		assert.Equal(t, groceryID, item.ID)
+		assert.Equal(t, userID, item.UserID)
 		assert.Equal(t, "Milk", item.ItemName)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
 	t.Run("Not Found For Different User", func(t *testing.T) {
-		mock.ExpectQuery(regexp.QuoteMeta("SELECT * FROM grocery_list WHERE id = UUID_TO_BIN(?) AND user_id = UUID_TO_BIN(?)")).
+		mock.ExpectQuery(regexp.QuoteMeta(expectedQuery)).
 			WithArgs(groceryID, userID).
 			WillReturnRows(sqlmock.NewRows([]string{"id", "item_name", "quantity", "category", "added_date", "price", "user_id"}))
 
