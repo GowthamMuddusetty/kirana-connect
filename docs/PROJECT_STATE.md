@@ -1,12 +1,13 @@
 # KiranaConnect — Project State
 
-Last updated: 2026-12-02
-Current milestone: Backend baseline verification.
-Current feature: Part 01 — Verify current code and save a clean baseline.
+Last updated: 2026-12-03
+Current milestone: Safe database migrations and reproducible local environments.
+Current feature: Part 02 — Safe migrations and reproducible local environments (next to start).
 Roadmap: ROADMAP.md, version 3.0.
-Latest verified main and origin/main: `a7b58c4` (PR #17, OpenAPI/Swagger), after `git fetch origin`.
-Working branch: `feature/01-baseline-verification`. Part 01 commit, PR number, CI and merge are pending.
-Part 01 status: functional verification passed in the existing development database; isolated DB testing deferred, pending explicit acceptance and Git closure.
+Previous verified base: `a7b58c4` (PR #17, OpenAPI/Swagger), after `git fetch origin`.
+Latest merge: PR #18, feature/01-baseline-verification into main, confirmed by GitHub screenshot on 2026-12-02. One commit merged; exact commit and merge hashes not supplied.
+Working branch: `main`; checkout and pull completed, developer-reported. Verify current HEAD with `git log -1 --oneline`.
+Part 01 status: closed for progression with documented limitations; functional verification passed in the existing development database. Isolated DB regression coverage deferred to Part 02. PR #18 shows four checks, but their individual outcomes were not supplied.
 
 > This is a living document, not the full roadmap. Update it after each feature or merge. The actual repository, migration files and test results take priority over these notes. Evidence includes the dated audit, reviewed staged diff and developer-shared command/API results. Historical authentication checks remain developer-reported unless specifically retested.
 
@@ -68,7 +69,8 @@ The learning goal is to build a production-oriented full-stack application while
 - [x] OpenAPI 3.0.3 validator passed in audit; uncached route parity tests and live Swagger UI/YAML verified.
 - [ ] Hoppscotch import and complete runtime contract tests remain pending.
 - [x] Main and origin/main confirmed at `a7b58c4` after fetch.
-- [ ] Part 01 documentation commit, PR and CI/merge verification.
+- [x] Part 01 documentation/code merged in PR #18; checkout and pull reported.
+- [ ] Record exact Part 01 commit/merge hashes and verify individual PR #18 CI outcomes. Final post-package staged review evidence was not supplied.
 - See [Part 01 baseline report](features/01-baseline.md).
 - See [OpenAPI and Swagger feature report](features/openapi-swagger.md).
 
@@ -216,7 +218,7 @@ Part 01 verification (2026-12-02):
 - Real MySQL: create 201, list 200 with correct item; initial lookup failed (500, old image). Rebuilt app container; lookup 200, missing UUID 404, invalid UUID 400 via cURL, cross-user lookup 404. Create/list were before rebuild; not separately rerun afterward.
 - Both test-account logouts returned 200; User B's subsequent protected request returned 401 `INVALID_SESSION`. User A's post-logout rejection not separately checked. Duplicate registration returned 500 (known Part 03 issue).
 - Dedicated dummy accounts in existing development database, not isolated; test rows remain. No schema migration changes or destructive reset performed in this part.
-- Previous CI pass developer-confirmed, not independently inspected. New branch CI pending. Preliminary secret pattern check found no matches; not a comprehensive scan. `.env` untracked; historical secret exposure/build-context risks remain.
+- Previous CI pass developer-confirmed, not independently inspected. PR #18 merged; four checks shown, individual outcomes unverified. Preliminary secret pattern check found no matches; not a comprehensive scan. `.env` untracked; historical secret exposure/build-context risks remain.
 
 Rerun relevant tests after code changes. See [baseline report](features/01-baseline.md) for limits.
 
@@ -224,7 +226,7 @@ Rerun relevant tests after code changes. See [baseline report](features/01-basel
 
 | Roadmap ID | Work | Status |
 |---|---|---|
-| Part 01 | Baseline verification | Functional checks passed; isolated DB deviation pending acceptance; commit/PR/CI/merge pending |
+| Part 01 | Baseline verification | Merged via PR #18; closed for progression with isolated DB coverage deferred to Part 02; exact hashes, individual CI outcomes and final staged-review evidence outstanding |
 | Part 02 | Safe migrations and reproducible local environments | Next: version reuse, fresh/upgrade DB tests, readiness, env template, Docker ignore, secret history |
 | Part 03 | API conventions and functional errors | Pending: duplicate conflicts, no-op writes, bcrypt byte limit, UTC, price units, pagination, request IDs |
 | Part 04 | Automated auth/session regression tests | Pending: JWT/middleware, real DB rollback, deterministic lock contention, ownership and concurrency |
@@ -244,9 +246,9 @@ Recommended (not finalized) business and architecture choices: single responsive
 
 ## 12. Next development step
 
-**Current action:** Review and save the Part 01 report and updated documentation. Explicitly accept the development-DB testing deviation or finish isolated verification. Review staged changes, commit with approval, open PR, verify CI and merge. Record actual commit and PR evidence before checking off Part 01.
+**Current action:** Save the post-merge documentation updates, review them and confirm current HEAD and PR #18 check outcomes. Preserve these updates in a reviewed documentation commit/PR (or include them in the next feature PR).
 
-**Next feature after closure: Part 02 — Safe migrations and reproducible local environments.** Follow the V3.0 roadmap. Investigate historical migration version reuse without deleting valuable data; prepare reproducible isolated environments and address secret handling.
+**Next feature: Part 02 — Safe migrations and reproducible local environments.** Follow the V3.0 roadmap. Investigate historical migration version reuse without deleting valuable data; prepare reproducible isolated environments and address secret handling. Repeat the six grocery regression scenarios on a fresh application image against the isolated test database. The developer requested progression after the confirmed merge; this is a documented deferral, not a claim that isolated tests passed.
 
 ### Prompt for the next chat
 

@@ -1,6 +1,6 @@
 # KiranaConnect — Sequential Production Roadmap (V3.0)
 
-**Baseline:** Codex audit dated 2026-12-02. **Status:** proposed implementation order; not a claim that pending work is done.
+**Baseline:** Codex audit dated 2026-12-02. **Status (2026-12-03):** Part 01 merged via PR #18 and closed for progression with documented limitations. Parts 02–37 retain their original planned order and scope.
 
 ## Start here
 
@@ -51,7 +51,7 @@ Keep existing authentication.md, openapi-swagger.md and 001-session-authenticati
 
 ## Ordered checklist
 
-- [ ] Part 01 — Verify current code and save a clean baseline (Required)
+- [x] Part 01 — Verify current code and save a clean baseline (Required; merged via PR #18, with isolated DB testing deferred to Part 02 and individual CI outcomes/exact hashes unverified)
 - [ ] Part 02 — Safe migrations and reproducible local environments (Required)
 - [ ] Part 03 — Finish API conventions and fix functional errors (Required)
 - [ ] Part 04 — Automated authentication and session tests (Required)
@@ -92,6 +92,8 @@ Keep existing authentication.md, openapi-swagger.md and 001-session-authenticati
 ---
 
 ## Part 01 — Verify current code and save a clean baseline
+
+**Completion status (2026-12-03):** Merged into main via PR #18; main checkout and pull developer-reported. Functional regression passed in the existing development database. Closed for progression with isolated DB testing deferred to Part 02; individual CI outcomes, exact commit/merge hashes and final post-package staged review evidence remain unverified. See `docs/features/01-baseline.md`. The original scope below is preserved for historical reference.
 
 **Priority:** Required.
 **Before starting:** Existing audited code and documentation; no new feature dependency.
@@ -138,6 +140,8 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 ---
 
 ## Part 02 — Safe migrations and reproducible local environments
+
+**Carry-over from Part 01:** Once the isolated test environment is ready, repeat all six grocery regression cases against a fresh application image. Confirm PR #18 check outcomes and exact Git identifiers if still outstanding. See `docs/features/01-baseline.md`.
 
 **Priority:** Required.
 **Before starting:** Complete or explicitly disposition Part 01; all earlier required prerequisites remain in effect. Read docs/features/01-baseline.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
