@@ -1,8 +1,9 @@
 # Part 01 — Verify current code and save a clean baseline
 
 Date: 2026-12-02
+Last updated: 2026-12-03
 
-Status: functional verification passed; final review, explicit acceptance of the isolated-database deviation, commit, PR, CI and merge pending. Not a production-readiness certification.
+Status: merged via PR #18; closed for progression with documented limitations. Functional verification passed; isolated database regression deferred to Part 02. Individual PR check outcomes, exact commit/merge hashes and final post-package staged review evidence remain unverified. Not a production-readiness certification.
 
 ## 1. Goal and scope
 
@@ -16,7 +17,7 @@ Establish a reliable starting point for KiranaConnect, a hyperlocal grocery mark
 | `internal/repo/grocery_list/repository_test.go` | Expect exact SQL, use UUID strings in mock rows, assert both returned IDs and item name, simulate missing row. |
 | `Readme.md` | Compose setup, database connection, JWT secret generation, local Swagger instructions, documentation links; disabled GraphQL clarified and old examples removed. |
 | `docs/PROJECT_AUDIT.md` | Preserve dated historical audit (whitespace cleanup only after audit). |
-| `docs/ROADMAP.md` | V3.0 sequential plan; Part 01 remains unchecked until closure. |
+| `docs/ROADMAP.md` | V3.0 sequential plan; Part 01 checked off with documented deferrals. |
 | `docs/PROJECT_STATE.md` | Current architecture, evidence, risks, Git state and next action; historical auth evidence retained. |
 | `docs/database-schema.md` | Reconcile observed migration versions with audit; no SQL changes. |
 | `docs/dependency-map.md` | Record lookup correction and precise runtime test sequence. |
@@ -44,7 +45,7 @@ Go/Gin layered monolith with handler/service/repository separation, dependency i
 
 ## 4. Database and migrations
 
-No migration or schema changes in Part 01. Audit inspected eight tables: users, customers, vendors, shops, grocery_list, sessions, refresh_tokens and schema_migrations. UUIDs are BINARY(16); refresh hashes BINARY(32). Applied versions 001–007 observed in development DB during audit; reused historical versions 001–004 remain an upgrade risk. Do not infer that other DBs are safe. Tests created two dedicated dummy accounts, sessions and a grocery item in the existing development database; test rows remain. Both test refresh tokens were logged out. No destructive reset or cleanup was performed. Isolated database acceptance criterion was not met; developer chose existing dev DB testing. Record explicit acceptance to defer isolated regression coverage to the reproducible test environment in Part 02 (or complete isolated checks before closure).
+No migration or schema changes in Part 01. Audit inspected eight tables: users, customers, vendors, shops, grocery_list, sessions, refresh_tokens and schema_migrations. UUIDs are BINARY(16); refresh hashes BINARY(32). Applied versions 001–007 observed in development DB during audit; reused historical versions 001–004 remain an upgrade risk. Do not infer that other DBs are safe. Tests created two dedicated dummy accounts, sessions and a grocery item in the existing development database; test rows remain. Both test refresh tokens were logged out. No destructive reset or cleanup was performed. Isolated database acceptance criterion was not met; developer chose existing dev DB testing. Developer requested progression after the merge; isolated regression coverage is deferred to the reproducible test environment in Part 02. This does not satisfy the original isolated-test criterion.
 
 ## 5. Current API contracts
 
@@ -85,7 +86,7 @@ Results below are based on shared command outputs/API results and the dated audi
 | `git ls-files .env` | No output; file not tracked in current index |
 | Preliminary documentation secret pattern check | No matches; not comprehensive |
 | Previous CI run | Developer confirmed pass; no independent CI inspection |
-| Part 01 PR CI | Pending; no PR yet |
+| Part 01 PR CI | PR #18 shows four checks; individual outcomes not supplied |
 
 ### Real MySQL regression sequence
 
@@ -113,7 +114,7 @@ Additional runtime evidence: both dummy registrations and logins succeeded; both
 
 ## 8. Git status and operational notes
 
-Verified base: main and origin/main at `a7b58c4` after fetch (merge PR #17). Working branch: `feature/01-baseline-verification`. Eleven intended files staged before this report and documentation reconciliation; final index review required. No Part 01 commit hash, PR number, CI result or merge recorded yet. Final closure requires actual evidence. Do not stage .env or other secret files. The final README supplied after review accidentally omitted its verification section; restore it and link this report before final staging.
+Verified pre-Part 01 base: main and origin/main at `a7b58c4` after fetch (merge PR #17). GitHub screenshot on 2026-12-02 confirms PR #18 merged one commit from `feature/01-baseline-verification` into `main`, with 12 changed files and four checks displayed. Developer reports switching to main and pulling successfully. Exact commit/merge hashes and individual check outcomes not supplied; record from Git and PR Checks when available. Earlier staged review and whitespace check passed after cleanup; final post-package staged review not separately evidenced (PR checklist remained unchecked). Do not stage .env or other secret files. README verification section restoration and baseline report link were requested but not independently confirmed in the merged file; check during documentation review.
 
 Rollback: no schema change to reverse. Before merge, correct the feature branch using a reviewed follow-up change. After merge, use a reviewed revert PR if needed; reverting the lookup fix may restore the known lookup error. Rebuild the app after source changes. Do not delete database volumes or rewrite shared history as a shortcut.
 
@@ -123,7 +124,8 @@ Rollback: no schema change to reverse. Before merge, correct the feature branch 
 - [x] Real MySQL grocery cases passed across verification sequence.
 - [x] Build, uncached tests, vet, OpenAPI and staged whitespace checks passed for the then-reviewed changes.
 - [x] Main and origin/main fetched and checked; GraphQL disabled.
-- [ ] Review final documentation and staged changes; explicitly disposition isolated DB deviation (or perform isolated checks).
-- [ ] Commit, PR, CI and merge verified; record real identifiers and tick Part 01 in roadmap.
+- [x] Isolated database deviation documented and deferred to Part 02 for progression, following developer request.
+- [x] Commit and merge confirmed by PR #18 screenshot; main checkout and pull developer-reported.
+- [ ] Verify individual PR #18 CI outcomes, exact commit/merge hashes and final post-package staged review evidence; do not claim these passed without evidence.
 
-Next: Part 02 — Safe migrations and reproducible local environments. Provide ROADMAP.md, PROJECT_STATE.md, this report, database-schema.md, dependency-map.md, features/authentication.md, features/openapi-swagger.md and PROJECT_AUDIT.md (migration history). Use Part 02 Prompt 1; do not start until Part 01 closure or explicit disposition. No new ADR needed.
+Next: Part 02 — Safe migrations and reproducible local environments. Provide ROADMAP.md, PROJECT_STATE.md, this report, database-schema.md, dependency-map.md, features/authentication.md, features/openapi-swagger.md and PROJECT_AUDIT.md (migration history). Use Part 02 Prompt 1. Part 01 is closed for progression with documented deferrals; confirm outstanding Git evidence and run isolated grocery regression once the Part 02 test environment is ready. No new ADR needed.
