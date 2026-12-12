@@ -52,7 +52,7 @@ Keep existing authentication.md, openapi-swagger.md and 001-session-authenticati
 ## Ordered checklist
 
 - [x] Part 01 — Verify current code and save a clean baseline (Required; merged via PR #18, with isolated DB testing deferred to Part 02 and individual CI outcomes/exact hashes unverified)
-- [ ] Part 02 — Safe migrations and reproducible local environments (Required)
+- [x] Part 02 — Safe migrations and reproducible local environments (Completed for progression; PostgreSQL migration merged via PR #20; all 6 CI checks passed; documented limitations remain)
 - [ ] Part 03 — Finish API conventions and fix functional errors (Required)
 - [ ] Part 04 — Automated authentication and session tests (Required)
 - [ ] Part 05 — Authentication rate limiting and abuse protection (Required)

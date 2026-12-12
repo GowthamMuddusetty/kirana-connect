@@ -1,11 +1,15 @@
 # KiranaConnect — Project State
 
 Last updated: 2026-12-12
-Current milestone: Part 02 — Safe migrations and reproducible local environments (PostgreSQL transition).
+Current milestone: Part 03 — Finish API conventions and fix functional errors.
 Roadmap: V3.0, with PostgreSQL scope corrections.
-Working branch: `feature/02-postgresql-migration`; changes not yet committed or merged at last verification.
-Part 01: merged via PR #18; exact hashes and individual CI outcomes not supplied. Previous verified base before PR #18: `a7b58c4` (PR #17).
-Part 02: implementation and core local verification passed; final review, outstanding acceptance dispositions, PR and CI pending.
+Working branch: `main`; synchronized with `origin/main`.
+Part 01: Completed and merged via PR #18.
+Part 02: Completed for progression with documented limitations.
+Pull request: #20 (Merged).
+Feature commit: `5b23efb`.
+Merge commit: `1118b06`.
+CI checks: All 6 passed.
 
 > Living document. Actual repository and test evidence take priority. See [Part 02 report](features/02-safe-migrations.md) for current evidence; historical tests below are not new PostgreSQL results.
 

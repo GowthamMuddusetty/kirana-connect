@@ -1,7 +1,14 @@
 # Part 02 — Safe migrations and PostgreSQL development baseline
 
-Date: 2026-12-12. Branch: `feature/02-postgresql-migration`.
-Status: implementation and core local verification complete; PR preparation pending. Full original acceptance is not claimed: the fresh-only transition is intentional, and outstanding checks below must be dispositioned before closure. No commit, push, merge or CI result has been confirmed for this branch.
+Date: 2026-12-12.
+Status: Completed for progression with documented limitations.
+Pull request: #20 (Successfully merged into main).
+Feature branch: `feature/02-postgresql-migration` (deleted locally).
+Feature commit: `5b23efb`.
+Merge commit: `1118b06`.
+CI checks: All 6 passed.
+Current branch: `main`.
+Next milestone: Part 03 — Finish API conventions and fix functional errors.
 
 ## Scope and decision
 KiranaConnect remains a Go/Gin modular monolith. Replace MySQL with PostgreSQL 17 for transactional schema changes, native UUIDs and future geospatial learning. PostGIS is not installed. No React work in this part. Existing REST routes remain unchanged; personal groceries are not shop inventory. No MySQL data transfer or in-place upgrade is supported in this development transition. Developer authorized recreation of the disposable PostgreSQL volume; never apply this reset to valuable databases. The historical MySQL audit remains a dated snapshot.
