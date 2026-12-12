@@ -4,15 +4,15 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"testing"
+
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/GowthamMuddusetty/kirana-connect/internal/infra"
 	"github.com/stretchr/testify/require"
-	"testing"
 
 	"github.com/GowthamMuddusetty/kirana-connect/internal/apperrors"
 	"github.com/GowthamMuddusetty/kirana-connect/internal/dto"
 	"github.com/GowthamMuddusetty/kirana-connect/internal/models"
-	"github.com/GowthamMuddusetty/kirana-connect/pkg/utils"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 )
@@ -22,28 +22,28 @@ type MockGroceryRepository struct {
 	mock.Mock
 }
 
-func (m *MockGroceryRepository) Create(item dto.CreateGroceryRequest, tableName string, userID string, tx *sql.Tx) (models.GroceryItem, error) {
-	args := m.Called(item, tableName, userID, tx)
+func (m *MockGroceryRepository) Create(ctx context.Context, item dto.CreateGroceryRequest, userID string, tx *sql.Tx) (models.GroceryItem, error) {
+	args := m.Called(ctx, item, userID, tx)
 	return args.Get(0).(models.GroceryItem), args.Error(1)
 }
 
-func (m *MockGroceryRepository) List(ctx context.Context, userID string, tableName string, fields []string) ([]models.GroceryItem, error) {
-	args := m.Called(ctx, userID, tableName, fields)
+func (m *MockGroceryRepository) List(ctx context.Context, userID string) ([]models.GroceryItem, error) {
+	args := m.Called(ctx, userID)
 	return args.Get(0).([]models.GroceryItem), args.Error(1)
 }
 
-func (m *MockGroceryRepository) GetByID(ctx context.Context, id string, userID string, fields []string) (models.GroceryItem, error) {
-	args := m.Called(ctx, id, userID, fields)
+func (m *MockGroceryRepository) GetByID(ctx context.Context, id string, userID string) (models.GroceryItem, error) {
+	args := m.Called(ctx, id, userID)
 	return args.Get(0).(models.GroceryItem), args.Error(1)
 }
 
-func (m *MockGroceryRepository) Update(id string, userID string, req dto.UpdateGroceryRequest, tx *sql.Tx) error {
-	args := m.Called(id, userID, req, tx)
+func (m *MockGroceryRepository) Update(ctx context.Context, id string, userID string, req dto.UpdateGroceryRequest, tx *sql.Tx) error {
+	args := m.Called(ctx, id, userID, req, tx)
 	return args.Error(0)
 }
 
-func (m *MockGroceryRepository) RemoveGroceryItem(id string, userID string, tx *sql.Tx) error {
-	args := m.Called(id, userID, tx)
+func (m *MockGroceryRepository) RemoveGroceryItem(ctx context.Context, id string, userID string, tx *sql.Tx) error {
+	args := m.Called(ctx, id, userID, tx)
 	return args.Error(0)
 }
 
@@ -71,7 +71,7 @@ func TestCreateGroceryItem(t *testing.T) {
 				if tc == "repository failure" {
 					repoErr = failure
 				}
-				repo.On("Create", payload, utils.GROCERY, userID, mock.AnythingOfType("*sql.Tx")).Return(models.GroceryItem{ItemName: "Milk", UserID: userID}, repoErr).Once()
+				repo.On("Create", mock.Anything, payload, userID, mock.AnythingOfType("*sql.Tx")).Return(models.GroceryItem{ItemName: "Milk", UserID: userID}, repoErr).Once()
 				switch tc {
 				case "repository failure":
 					md.ExpectRollback()
@@ -96,7 +96,7 @@ func TestCreateGroceryItem(t *testing.T) {
 func TestGetGroceryItemByID_Success(t *testing.T) {
 	service, repo, _ := newGroceryTestService(t)
 	item := models.GroceryItem{ID: "grocery-uuid", ItemName: "Milk", UserID: "user-uuid"}
-	repo.On("GetByID", mock.Anything, item.ID, item.UserID, []string(nil)).Return(item, nil).Once()
+	repo.On("GetByID", mock.Anything, item.ID, item.UserID).Return(item, nil).Once()
 	got, err := service.GetGroceryItemByID(context.Background(), item.ID, item.UserID)
 	require.NoError(t, err)
 	assert.Equal(t, item, got)
@@ -105,7 +105,7 @@ func TestListGroceryItems_UsesAuthenticatedUser(t *testing.T) {
 	service, repo, _ := newGroceryTestService(t)
 	userID := "user-uuid"
 	items := []models.GroceryItem{{ID: "grocery-uuid", UserID: userID, ItemName: "Milk"}}
-	repo.On("List", mock.Anything, userID, utils.GROCERY, []string(nil)).Return(items, nil).Once()
+	repo.On("List", mock.Anything, userID).Return(items, nil).Once()
 	got, err := service.ListGroceryItems(context.Background(), userID)
 	require.NoError(t, err)
 	assert.Equal(t, items, got)
@@ -120,17 +120,17 @@ func TestGroceryNotFoundErrors(t *testing.T) {
 			var err error
 			switch op {
 			case "Get":
-				repo.On("GetByID", mock.Anything, id, userID, []string(nil)).Return(models.GroceryItem{}, failure).Once()
+				repo.On("GetByID", mock.Anything, id, userID).Return(models.GroceryItem{}, failure).Once()
 				_, err = service.GetGroceryItemByID(ctx, id, userID)
 			case "Update":
 				req := dto.UpdateGroceryRequest{Price: new(int)}
 				md.ExpectBegin()
-				repo.On("Update", id, userID, req, mock.AnythingOfType("*sql.Tx")).Return(failure).Once()
+				repo.On("Update", ctx, id, userID, req, mock.AnythingOfType("*sql.Tx")).Return(failure).Once()
 				md.ExpectRollback()
 				err = service.UpdateGroceryItem(ctx, id, userID, req)
 			case "Remove":
 				md.ExpectBegin()
-				repo.On("RemoveGroceryItem", id, userID, mock.AnythingOfType("*sql.Tx")).Return(failure).Once()
+				repo.On("RemoveGroceryItem", ctx, id, userID, mock.AnythingOfType("*sql.Tx")).Return(failure).Once()
 				md.ExpectRollback()
 				err = service.RemoveGroceryItem(ctx, id, userID)
 			}
@@ -156,9 +156,9 @@ func TestGroceryWrites(t *testing.T) {
 						repoErr = failure
 					}
 					if op == "Update" {
-						repo.On("Update", id, userID, req, mock.AnythingOfType("*sql.Tx")).Return(repoErr).Once()
+						repo.On("Update", ctx, id, userID, req, mock.AnythingOfType("*sql.Tx")).Return(repoErr).Once()
 					} else {
-						repo.On("RemoveGroceryItem", id, userID, mock.AnythingOfType("*sql.Tx")).Return(repoErr).Once()
+						repo.On("RemoveGroceryItem", ctx, id, userID, mock.AnythingOfType("*sql.Tx")).Return(repoErr).Once()
 					}
 					switch scenario {
 					case "repository failure":

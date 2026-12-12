@@ -1,5 +1,8 @@
 # ADR 001 — Session-based authentication with JWT access tokens
 
+> Database engine choice superseded by [ADR 002](002-postgresql-migrations.md) on 2026-12-12. Session authentication design remains in force; MySQL references below describe the original decision.
+
+
 - **Project:** KiranaConnect
 - **Status:** Accepted for current development; production hardening pending
 - **Recorded:** 2026-12-02

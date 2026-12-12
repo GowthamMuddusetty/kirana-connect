@@ -9,9 +9,9 @@ import (
 )
 
 type RepositoryInterface interface {
-	Insert(payload dto.CreateUserRequest, tx *sql.Tx) (models.User, error)
+	Insert(ctx context.Context, payload dto.CreateUserRequest, tx *sql.Tx) (models.User, error)
 	GetAll(ctx context.Context) ([]models.User, error)
 	GetById(ctx context.Context, userID string) (models.User, error)
 	GetByEmail(ctx context.Context, email string) (models.User, error)
-	UpdateUser(userID string, payload dto.UpdateUserRequest, tx *sql.Tx) error
+	UpdateUser(ctx context.Context, userID string, payload dto.UpdateUserRequest, tx *sql.Tx) error
 }

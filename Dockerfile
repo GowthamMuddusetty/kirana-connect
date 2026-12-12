@@ -25,6 +25,12 @@ COPY --from=builder /app/kirana-connect ./kirana-connect
 
 COPY --from=builder /app/internal/migrations ./internal/migrations
 
+# Create a dedicated non-root user for the application.
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+
+# Run the application with restricted privileges.
+USER appuser
+
 EXPOSE 1711
 
 CMD ["./kirana-connect"]

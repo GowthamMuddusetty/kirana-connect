@@ -1,15 +1,15 @@
 # KiranaConnect — Authentication and Session Management
 
-Last updated: 2026-12-02
+Last updated: 2026-12-12
 Status: Core implementation completed; manual functional tests passed as reported.
-Roadmap: [ROADMAP.md](../ROADMAP.md) · [PROJECT_STATE.md](../PROJECT_STATE.md)
+Roadmap: [ROADMAP.md](../ROADMAP.md) Â· [PROJECT_STATE.md](../PROJECT_STATE.md)
 Git commit / PR: Confirm from the repository before updating this record.
 
 ## 1. Purpose
 
 Authentication identifies the user. Session management controls how long a login remains valid and allows individual login sessions to be revoked.
 
-KiranaConnect uses short-lived JWT access tokens, random refresh tokens and server-side sessions in MySQL. This lets customers stay logged in without entering their password every 15 minutes, while allowing the backend to reject tokens after logout or suspicious reuse.
+KiranaConnect uses short-lived JWT access tokens, random refresh tokens and server-side sessions in PostgreSQL. This lets customers stay logged in without entering their password every 15 minutes, while allowing the backend to reject tokens after logout or suspicious reuse.
 
 This document records the implemented design and reported tests. It is not a fresh code audit or a claim that authentication is ready for public production use.
 
@@ -39,7 +39,7 @@ Client (Hoppscotch / future React UI)
     -> Gin routes and handlers
     -> UserService
     -> User, Session and Refresh Token repositories
-    -> MySQL
+    -> PostgreSQL
 
 Protected request
     -> AuthMiddleware (JWT + session + user checks)
@@ -68,7 +68,7 @@ These are the known paths; check the current repository before changing code. Th
 
 ## 4. Database design
 
-Database: `kirana` (MySQL 8). UUIDs use `BINARY(16)`.
+Database: `kirana` (PostgreSQL 17). Native UUIDs; TIMESTAMPTZ; composite session-owner foreign key.
 
 ```text
 users 1 ---- many sessions 1 ---- many refresh_tokens
@@ -76,7 +76,7 @@ users 1 ---- many sessions 1 ---- many refresh_tokens
 
 ### users
 
-Stores account identity, name, email, phone, bcrypt password hash, active/inactive status and timestamps. Email and phone have unique constraints in the known schema.
+Stores account identity, name, email, phone, bcrypt password hash, active/inactive status and timestamps. Email and phone are unique; email is normalized to lowercase. Both duplicate errors map to conflicts.
 
 ### sessions
 
@@ -96,7 +96,7 @@ Stores account identity, name, email, phone, bcrypt password hash, active/inacti
 | id | Unique refresh token record UUID. |
 | user_id | User associated with the token. |
 | session_id | Session associated with the token. |
-| token_hash | Unique SHA-256 hash (`BINARY(32)`). |
+| token_hash | Unique SHA-256 hash (`BYTEA`, exactly 32 bytes). |
 | expires_at | Refresh token expiry. |
 | revoked_at | NULL until revoked. |
 | revocation_reason | `rotation`, `logout` or `compromised`. |
@@ -104,7 +104,7 @@ Stores account identity, name, email, phone, bcrypt password hash, active/inacti
 
 Refresh tokens belong to sessions, and sessions belong to users. Foreign keys restrict parent deletion in the known schema. Retaining rotated token hashes enables reuse detection.
 
-Known migrations: `006_create_sessions_table.up.sql` and `007_create_refresh_tokens_table.up.sql`. The session migration was edited during disposable local development to add `expires_at TIMESTAMP NOT NULL`. For a deployed database, use a new forward migration with an appropriate backfill; do not delete its volume or rewrite applied migrations.
+Known migrations: `006_create_sessions_table.up.sql` and `007_create_refresh_tokens_table.up.sql`. The session migration was edited during disposable local development to add `expires_at TIMESTAMP NOT NULL` (historical MySQL change). For a deployed database, use a new forward migration with an appropriate backfill; do not delete its volume or rewrite applied migrations.
 
 ## 5. Configuration
 
@@ -307,7 +307,7 @@ Use a disposable test database and never share real tokens in logs, screenshots 
 
 ## 10. Pending improvements before public release
 
-- [ ] Add dedicated middleware, JWT and session/refresh repository tests, plus service and handler regression tests.
+- [ ] Add dedicated middleware, JWT and service/handler auth regression tests. Session/refresh repository tests now pass.
 - [ ] Test login failures at session insert, refresh insert and transaction commit: no tokens should be returned.
 - [ ] Prove actual database lock contention with coordinated transactions; test concurrent refresh/logout and reuse revocation failure.
 - [ ] Add rate limiting for login, register and refresh.
@@ -343,3 +343,7 @@ Core authentication is implemented and the planned manual scenarios have been ex
 Part 01 additional runtime evidence (2026-12-02): registration/login for two dedicated test accounts and both logouts succeeded; User B’s protected request after logout returned 401 INVALID_SESSION. User A’s post-logout access rejection was not independently retested. Duplicate registration returned 500. These checks used the existing development database, not an isolated database. Historical refresh/concurrency checks above were not repeated. Follow roadmap V3.0: Part 02 safe migrations, Part 03 API conventions, Part 04 automated authentication tests, Part 05 rate limiting, Part 06 browser authentication and React foundation.
 
 For a new ChatGPT conversation, provide this file, `../PROJECT_STATE.md`, `../ROADMAP.md`, and the relevant current source files. Ask the assistant to inspect the existing implementation first, explain one small step in simple words, and wait for confirmation before continuing.
+
+## Part 02 PostgreSQL verification (2026-12-12)
+
+Core registration, login, profile, refresh rotation, reuse rejection, compromised-session access rejection and logout were exercised locally. Logout-specific immediate access invalidation remains inconclusive; refresh after logout not reported. Session and refresh repository tests pass; deterministic auth concurrency, real rollback and JWT/middleware suites remain pending. See [Part 02 report](02-safe-migrations.md). Historical MySQL tests above remain historical.

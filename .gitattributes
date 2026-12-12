@@ -1,0 +1,2 @@
+# Ensure consistent migration checksums across operating systems.
+internal/migrations/*.sql text eol=lf

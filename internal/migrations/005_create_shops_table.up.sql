@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS shops (
-    id BINARY(16) PRIMARY KEY DEFAULT (UUID_TO_BIN(UUID())),
-    vendor_id BINARY(16) NOT NULL,
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    vendor_id UUID NOT NULL,
     name VARCHAR(150) NOT NULL,
     description TEXT,
     phone VARCHAR(15) NOT NULL,
@@ -10,10 +10,13 @@ CREATE TABLE IF NOT EXISTS shops (
     pincode VARCHAR(6) NOT NULL,
     latitude DECIMAL(10, 7),
     longitude DECIMAL(10, 7),
-    status ENUM('active', 'inactive') NOT NULL DEFAULT 'inactive',
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        ON UPDATE CURRENT_TIMESTAMP,
+    status VARCHAR(10) NOT NULL DEFAULT 'inactive'
+        CHECK (status IN ('active', 'inactive')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     FOREIGN KEY (vendor_id) REFERENCES vendors(id) ON DELETE RESTRICT
 );
+
+CREATE INDEX IF NOT EXISTS idx_shops_vendor_id
+    ON shops(vendor_id);

@@ -2,202 +2,616 @@ package grocerylist
 
 import (
 	"context"
-	"fmt"
-	"regexp"
+	"database/sql"
+	"database/sql/driver"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/GowthamMuddusetty/kirana-connect/internal/apperrors"
 	"github.com/GowthamMuddusetty/kirana-connect/internal/dto"
-	"github.com/GowthamMuddusetty/kirana-connect/pkg/utils"
-	"github.com/stretchr/testify/assert"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/models"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
 
-func TestGroceryRepository_Insert(t *testing.T) {
-	db, mock, _ := sqlmock.New()
-	defer func() { _ = db.Close() }()
-	repo := &GroceryRepository{DB: db}
+// Creates an isolated repository and database mock.
+func setupGroceryRepositoryTest(t *testing.T) (*GroceryRepository, sqlmock.Sqlmock) {
+	t.Helper()
+
+	db, mock, err := sqlmock.New(
+		sqlmock.QueryMatcherOption(sqlmock.QueryMatcherEqual),
+	)
+	require.NoError(t, err)
+
+	t.Cleanup(func() {
+		mock.ExpectClose()
+		require.NoError(t, db.Close())
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	return &GroceryRepository{DB: db}, mock
+}
+
+// Starts a transaction for repository tests.
+func beginGroceryTestTransaction(
+	t *testing.T,
+	db *sql.DB,
+	mock sqlmock.Sqlmock,
+) *sql.Tx {
+	t.Helper()
+
+	mock.ExpectBegin()
+
+	tx, err := db.BeginTx(context.Background(), nil)
+	require.NoError(t, err)
+
+	return tx
+}
+
+// Generates valid grocery test data.
+func newTestGroceryItem() models.GroceryItem {
+	return models.GroceryItem{
+		ID:        uuid.NewString(),
+		ItemName:  "Milk",
+		Quantity:  2,
+		Category:  "Dairy",
+		AddedDate: time.Now().UTC(),
+		Price:     60,
+		UserID:    uuid.NewString(),
+	}
+}
+
+// Returns columns in repository SELECT order.
+func groceryColumns() []string {
+	return []string{
+		"id",
+		"item_name",
+		"quantity",
+		"category",
+		"added_date",
+		"price",
+		"user_id",
+	}
+}
+
+// Creates a database row from a grocery item.
+func groceryTestRows(item models.GroceryItem) *sqlmock.Rows {
+	return sqlmock.NewRows(groceryColumns()).
+		AddRow(
+			item.ID,
+			item.ItemName,
+			item.Quantity,
+			item.Category,
+			item.AddedDate,
+			item.Price,
+			item.UserID,
+		)
+}
+
+func TestGroceryRepository_Create(t *testing.T) {
+	item := newTestGroceryItem()
 
 	payload := dto.CreateGroceryRequest{
-		ItemName: "Milk", Quantity: 2, Category: "Dairy", Price: 60,
+		ItemName: item.ItemName,
+		Quantity: item.Quantity,
+		Category: item.Category,
+		Price:    item.Price,
 	}
-	userID := "user-uuid-123"
+
+	query := `INSERT INTO grocery_list
+		(item_name, quantity, category, price, user_id)
+		VALUES ($1, $2, $3, $4, $5)
+		RETURNING id, added_date`
 
 	t.Run("Success", func(t *testing.T) {
-		mock.ExpectBegin()
-		mock.ExpectExec(regexp.QuoteMeta(fmt.Sprintf("INSERT INTO %s", utils.GROCERY))).
-			WithArgs(sqlmock.AnyArg(), payload.ItemName, payload.Quantity, payload.Category, sqlmock.AnyArg(), payload.Price, userID).
-			WillReturnResult(sqlmock.NewResult(1, 1))
+		repo, mock := setupGroceryRepositoryTest(t)
+		tx := beginGroceryTestTransaction(t, repo.DB, mock)
+
+		mock.ExpectQuery(query).
+			WithArgs(
+				payload.ItemName,
+				payload.Quantity,
+				payload.Category,
+				payload.Price,
+				item.UserID,
+			).
+			WillReturnRows(
+				sqlmock.NewRows([]string{"id", "added_date"}).
+					AddRow(item.ID, item.AddedDate),
+			).
+			RowsWillBeClosed()
+
+		result, err := repo.Create(
+			context.Background(), payload, item.UserID, tx,
+		)
+
+		require.NoError(t, err)
+
 		mock.ExpectCommit()
+		require.NoError(t, tx.Commit())
 
-		tx, _ := db.Begin()
-		item, err := repo.Create(payload, utils.GROCERY, userID, tx)
-		_ = tx.Commit()
-
-		assert.NoError(t, err)
-		assert.Equal(t, payload.ItemName, item.ItemName)
-		assert.Equal(t, userID, item.UserID)
-		assert.NoError(t, mock.ExpectationsWereMet())
+		// Verify actual database-generated values.
+		require.Equal(t, item, result)
+		require.NoError(t, uuid.Validate(result.ID))
 	})
 
-	t.Run("Failure - DB Error", func(t *testing.T) {
-		mock.ExpectBegin()
-		mock.ExpectExec(regexp.QuoteMeta(fmt.Sprintf("INSERT INTO %s", utils.GROCERY))).
-			WillReturnError(fmt.Errorf("insert failed"))
+	t.Run("Database failure", func(t *testing.T) {
+		repo, mock := setupGroceryRepositoryTest(t)
+		tx := beginGroceryTestTransaction(t, repo.DB, mock)
+
+		dbErr := errors.New("grocery insert failed")
+
+		mock.ExpectQuery(query).
+			WithArgs(
+				payload.ItemName,
+				payload.Quantity,
+				payload.Category,
+				payload.Price,
+				item.UserID,
+			).
+			WillReturnError(dbErr)
+
+		result, err := repo.Create(
+			context.Background(), payload, item.UserID, tx,
+		)
+
 		mock.ExpectRollback()
+		require.NoError(t, tx.Rollback())
 
-		tx, _ := db.Begin()
-		_, err := repo.Create(payload, utils.GROCERY, userID, tx)
-		_ = tx.Rollback()
-
-		assert.Error(t, err)
-		assert.Contains(t, err.Error(), "failed to create record")
+		require.ErrorIs(t, err, dbErr)
+		require.ErrorContains(t, err, "failed to create grocery item")
+		require.Equal(t, models.GroceryItem{}, result)
 	})
 }
 
-func TestGroceryRepository_GetById(t *testing.T) {
-	db, mock, _ := sqlmock.New()
-	defer func() { _ = db.Close() }()
-	repo := &GroceryRepository{DB: db}
-	groceryID := "123e4567-e89b-42d3-a456-426614174000"
-	userID := "123e4567-e89b-42d3-a456-426614174001"
-	expectedQuery := "SELECT BIN_TO_UUID(id), item_name, quantity, category, added_date, price, BIN_TO_UUID(user_id) FROM grocery_list WHERE id = UUID_TO_BIN(?) AND user_id = UUID_TO_BIN(?)"
+func TestGroceryRepository_List(t *testing.T) {
+	item := newTestGroceryItem()
+
+	query := `SELECT id, item_name, quantity, category,
+		added_date, price, user_id
+		FROM grocery_list
+		WHERE user_id = $1`
 
 	t.Run("Success", func(t *testing.T) {
-		rows := sqlmock.NewRows([]string{"id", "item_name", "quantity", "category", "added_date", "price", "user_id"}).
-			AddRow(groceryID, "Milk", 2, "Dairy", time.Now(), 60, userID)
+		repo, mock := setupGroceryRepositoryTest(t)
 
-		mock.ExpectQuery(regexp.QuoteMeta(expectedQuery)).
-			WithArgs(groceryID, userID).
-			WillReturnRows(rows)
+		secondItem := newTestGroceryItem()
+		secondItem.UserID = item.UserID
+		secondItem.ItemName = "Rice"
 
-		item, err := repo.GetByID(context.Background(), groceryID, userID, []string{})
+		rows := groceryTestRows(item).
+			AddRow(
+				secondItem.ID,
+				secondItem.ItemName,
+				secondItem.Quantity,
+				secondItem.Category,
+				secondItem.AddedDate,
+				secondItem.Price,
+				secondItem.UserID,
+			)
 
-		assert.NoError(t, err)
-		assert.Equal(t, groceryID, item.ID)
-		assert.Equal(t, userID, item.UserID)
-		assert.Equal(t, "Milk", item.ItemName)
-		assert.NoError(t, mock.ExpectationsWereMet())
+		mock.ExpectQuery(query).
+			WithArgs(item.UserID).
+			WillReturnRows(rows).
+			RowsWillBeClosed()
+
+		result, err := repo.List(
+			context.Background(), item.UserID,
+		)
+
+		require.NoError(t, err)
+		require.Equal(t, []models.GroceryItem{item, secondItem}, result)
 	})
 
-	t.Run("Not Found For Different User", func(t *testing.T) {
-		mock.ExpectQuery(regexp.QuoteMeta(expectedQuery)).
-			WithArgs(groceryID, userID).
-			WillReturnRows(sqlmock.NewRows([]string{"id", "item_name", "quantity", "category", "added_date", "price", "user_id"}))
+	t.Run("Empty result", func(t *testing.T) {
+		repo, mock := setupGroceryRepositoryTest(t)
 
-		_, err := repo.GetByID(context.Background(), groceryID, userID, []string{})
+		mock.ExpectQuery(query).
+			WithArgs(item.UserID).
+			WillReturnRows(sqlmock.NewRows(groceryColumns())).
+			RowsWillBeClosed()
 
-		assert.ErrorIs(t, err, apperrors.ErrGroceryItemNotFound)
-		assert.EqualError(t, err, apperrors.ErrGroceryItemNotFound.Error())
-		assert.NoError(t, mock.ExpectationsWereMet())
+		result, err := repo.List(
+			context.Background(), item.UserID,
+		)
+
+		require.NoError(t, err)
+		require.NotNil(t, result)
+		require.Empty(t, result)
+	})
+
+	t.Run("Query failure", func(t *testing.T) {
+		repo, mock := setupGroceryRepositoryTest(t)
+		dbErr := errors.New("grocery query failed")
+
+		mock.ExpectQuery(query).
+			WithArgs(item.UserID).
+			WillReturnError(dbErr)
+
+		result, err := repo.List(
+			context.Background(), item.UserID,
+		)
+
+		require.ErrorIs(t, err, dbErr)
+		require.Nil(t, result)
+	})
+
+	t.Run("Row iteration failure", func(t *testing.T) {
+		repo, mock := setupGroceryRepositoryTest(t)
+		dbErr := errors.New("row iteration failed")
+
+		rows := groceryTestRows(item).
+			RowError(0, dbErr)
+
+		mock.ExpectQuery(query).
+			WithArgs(item.UserID).
+			WillReturnRows(rows).
+			RowsWillBeClosed()
+
+		result, err := repo.List(
+			context.Background(), item.UserID,
+		)
+
+		require.ErrorIs(t, err, dbErr)
+		require.Nil(t, result)
+	})
+
+	t.Run("Scan and cleanup failure", func(t *testing.T) {
+		repo, mock := setupGroceryRepositoryTest(t)
+		closeErr := errors.New("failed to close rows")
+
+		// A NULL ID cannot be scanned into a string.
+		rows := sqlmock.NewRows(groceryColumns()).
+			AddRow(
+				nil,
+				item.ItemName,
+				item.Quantity,
+				item.Category,
+				item.AddedDate,
+				item.Price,
+				item.UserID,
+			).
+			CloseError(closeErr)
+
+		mock.ExpectQuery(query).
+			WithArgs(item.UserID).
+			WillReturnRows(rows).
+			RowsWillBeClosed()
+
+		result, err := repo.List(
+			context.Background(), item.UserID,
+		)
+
+		require.ErrorContains(t, err, "failed to scan grocery item")
+		require.ErrorIs(t, err, closeErr)
+		require.Nil(t, result)
 	})
 }
 
-func TestGroceryRepository_GetAllByUser(t *testing.T) {
-	db, mock, _ := sqlmock.New()
-	defer func() { _ = db.Close() }()
-	repo := &GroceryRepository{DB: db}
-	userID := "61626364-6566-6768-696a-6b6c6d6e6f70"
-	ownedItemID := []byte("1234567890123456")
-	ownedUserID := []byte("abcdefghijklmnop")
-	rows := sqlmock.NewRows([]string{"id", "item_name", "quantity", "category", "added_date", "price", "user_id"}).
-		AddRow(ownedItemID, "Milk", 2, "Dairy", time.Now(), 60, ownedUserID)
+func TestGroceryRepository_GetByID(t *testing.T) {
+	item := newTestGroceryItem()
 
-	mock.ExpectQuery(regexp.QuoteMeta(
-		"SELECT id, item_name, quantity, category, added_date, price, user_id FROM grocery_list WHERE user_id = UUID_TO_BIN(?)",
-	)).
-		WithArgs(userID).
-		WillReturnRows(rows)
-
-	items, err := repo.List(context.Background(), userID, utils.GROCERY, nil)
-
-	require.NoError(t, err)
-	require.Len(t, items, 1)
-	assert.Equal(t, "Milk", items[0].ItemName)
-	assert.Equal(t, userID, items[0].UserID)
-	assert.NoError(t, mock.ExpectationsWereMet())
-}
-
-func TestGroceryRepository_UpdateGrocery(t *testing.T) {
-	db, mock, _ := sqlmock.New()
-	defer func() { _ = db.Close() }()
-	repo := &GroceryRepository{DB: db}
-
-	groceryID := "grocery-uuid"
-	userID := "user-uuid"
-	newPrice := 70
-	payload := dto.UpdateGroceryRequest{Price: &newPrice}
+	query := `SELECT id, item_name, quantity,
+		category, added_date, price, user_id
+		FROM grocery_list
+		WHERE id = $1 AND user_id = $2`
 
 	t.Run("Success", func(t *testing.T) {
-		mock.ExpectBegin()
-		mock.ExpectExec(regexp.QuoteMeta(fmt.Sprintf("UPDATE %s", utils.GROCERY))).
-			WithArgs(newPrice, groceryID, userID).
-			WillReturnResult(sqlmock.NewResult(1, 1))
-		mock.ExpectCommit()
+		repo, mock := setupGroceryRepositoryTest(t)
 
-		tx, _ := db.Begin()
-		err := repo.Update(groceryID, userID, payload, tx)
-		_ = tx.Commit()
+		mock.ExpectQuery(query).
+			WithArgs(item.ID, item.UserID).
+			WillReturnRows(groceryTestRows(item)).
+			RowsWillBeClosed()
 
-		assert.NoError(t, err)
-		assert.NoError(t, mock.ExpectationsWereMet())
+		result, err := repo.GetByID(
+			context.Background(), item.ID, item.UserID,
+		)
+
+		require.NoError(t, err)
+		require.Equal(t, item, result)
 	})
 
-	t.Run("Not Found For Different User", func(t *testing.T) {
-		mock.ExpectBegin()
-		mock.ExpectExec(regexp.QuoteMeta(fmt.Sprintf("UPDATE %s", utils.GROCERY))).
-			WithArgs(newPrice, groceryID, userID).
-			WillReturnResult(sqlmock.NewResult(0, 0))
-		mock.ExpectRollback()
+	t.Run("Not found for different user", func(t *testing.T) {
+		repo, mock := setupGroceryRepositoryTest(t)
+		anotherUserID := uuid.NewString()
 
-		tx, _ := db.Begin()
-		err := repo.Update(groceryID, userID, payload, tx)
-		_ = tx.Rollback()
+		mock.ExpectQuery(query).
+			WithArgs(item.ID, anotherUserID).
+			WillReturnRows(sqlmock.NewRows(groceryColumns()))
 
-		assert.Error(t, err)
-		assert.ErrorIs(t, err, apperrors.ErrGroceryItemNotFound)
-		assert.NoError(t, mock.ExpectationsWereMet())
+		result, err := repo.GetByID(
+			context.Background(), item.ID, anotherUserID,
+		)
+
+		require.ErrorIs(t, err, apperrors.ErrGroceryItemNotFound)
+		require.Equal(t, models.GroceryItem{}, result)
+	})
+
+	t.Run("Database failure", func(t *testing.T) {
+		repo, mock := setupGroceryRepositoryTest(t)
+		dbErr := errors.New("grocery lookup failed")
+
+		mock.ExpectQuery(query).
+			WithArgs(item.ID, item.UserID).
+			WillReturnError(dbErr)
+
+		result, err := repo.GetByID(
+			context.Background(), item.ID, item.UserID,
+		)
+
+		require.ErrorIs(t, err, dbErr)
+		require.Equal(t, models.GroceryItem{}, result)
 	})
 }
 
-func TestGroceryRepository_DeleteGrocery(t *testing.T) {
-	db, mock, _ := sqlmock.New()
-	defer func() { _ = db.Close() }()
-	repo := &GroceryRepository{DB: db}
+func TestGroceryRepository_Update(t *testing.T) {
+	item := newTestGroceryItem()
 
-	groceryID := "grocery-uuid"
-	userID := "user-uuid"
+	newName := "Updated Milk"
+	newQuantity := 4
+	newCategory := "Beverages"
+	newPrice := 0
 
-	t.Run("Success", func(t *testing.T) {
-		mock.ExpectBegin()
-		mock.ExpectExec(regexp.QuoteMeta(fmt.Sprintf("DELETE FROM %s", utils.GROCERY))).
-			WithArgs(groceryID, userID).
+	t.Run("Update single field", func(t *testing.T) {
+		repo, mock := setupGroceryRepositoryTest(t)
+		tx := beginGroceryTestTransaction(t, repo.DB, mock)
+
+		query := `UPDATE grocery_list SET price = $1
+			WHERE id = $2 AND user_id = $3`
+
+		// A zero price is valid and must not be ignored.
+		mock.ExpectExec(query).
+			WithArgs(newPrice, item.ID, item.UserID).
 			WillReturnResult(sqlmock.NewResult(0, 1))
+
+		err := repo.Update(
+			context.Background(),
+			item.ID,
+			item.UserID,
+			dto.UpdateGroceryRequest{Price: &newPrice},
+			tx,
+		)
+
+		require.NoError(t, err)
+
 		mock.ExpectCommit()
-
-		tx, _ := db.Begin()
-		err := repo.RemoveGroceryItem(groceryID, userID, tx)
-		_ = tx.Commit()
-
-		assert.NoError(t, err)
-		assert.NoError(t, mock.ExpectationsWereMet())
+		require.NoError(t, tx.Commit())
 	})
 
-	t.Run("Not Found For Different User", func(t *testing.T) {
-		mock.ExpectBegin()
-		mock.ExpectExec(regexp.QuoteMeta(fmt.Sprintf("DELETE FROM %s", utils.GROCERY))).
-			WithArgs(groceryID, userID).
-			WillReturnResult(sqlmock.NewResult(0, 0))
+	t.Run("Update multiple fields", func(t *testing.T) {
+		repo, mock := setupGroceryRepositoryTest(t)
+		tx := beginGroceryTestTransaction(t, repo.DB, mock)
+
+		query := `UPDATE grocery_list
+			SET item_name = $1, quantity = $2, category = $3, price = $4
+			WHERE id = $5 AND user_id = $6`
+
+		mock.ExpectExec(query).
+			WithArgs(
+				newName,
+				newQuantity,
+				newCategory,
+				newPrice,
+				item.ID,
+				item.UserID,
+			).
+			WillReturnResult(sqlmock.NewResult(0, 1))
+
+		err := repo.Update(
+			context.Background(),
+			item.ID,
+			item.UserID,
+			dto.UpdateGroceryRequest{
+				ItemName: &newName,
+				Quantity: &newQuantity,
+				Category: &newCategory,
+				Price:    &newPrice,
+			},
+			tx,
+		)
+
+		require.NoError(t, err)
+
+		mock.ExpectCommit()
+		require.NoError(t, tx.Commit())
+	})
+
+	t.Run("Empty payload", func(t *testing.T) {
+		repo, mock := setupGroceryRepositoryTest(t)
+		tx := beginGroceryTestTransaction(t, repo.DB, mock)
+
+		err := repo.Update(
+			context.Background(),
+			item.ID,
+			item.UserID,
+			dto.UpdateGroceryRequest{},
+			tx,
+		)
+
 		mock.ExpectRollback()
+		require.NoError(t, tx.Rollback())
 
-		tx, _ := db.Begin()
-		err := repo.RemoveGroceryItem(groceryID, userID, tx)
-		_ = tx.Rollback()
-
-		assert.Error(t, err)
-		assert.ErrorIs(t, err, apperrors.ErrGroceryItemNotFound)
-		assert.NoError(t, mock.ExpectationsWereMet())
+		require.ErrorContains(t, err, "no valid fields to update")
 	})
+
+	tests := []struct {
+		name        string
+		result      driver.Result
+		dbErr       error
+		expectedErr error
+		message     string
+	}{
+		{
+			name:        "Not found for different user",
+			result:      sqlmock.NewResult(0, 0),
+			expectedErr: apperrors.ErrGroceryItemNotFound,
+		},
+		{
+			name:    "Unexpected affected rows",
+			result:  sqlmock.NewResult(0, 2),
+			message: "unexpected number of updated grocery rows",
+		},
+		{
+			name:  "Database failure",
+			dbErr: errors.New("grocery update failed"),
+		},
+		{
+			name:        "RowsAffected failure",
+			expectedErr: errors.New("cannot get affected rows"),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo, mock := setupGroceryRepositoryTest(t)
+			tx := beginGroceryTestTransaction(t, repo.DB, mock)
+
+			anotherUserID := uuid.NewString()
+
+			query := `UPDATE grocery_list SET price = $1
+				WHERE id = $2 AND user_id = $3`
+
+			expectation := mock.ExpectExec(query).
+				WithArgs(newPrice, item.ID, anotherUserID)
+
+			switch {
+			case tt.dbErr != nil:
+				expectation.WillReturnError(tt.dbErr)
+
+			case tt.result != nil:
+				expectation.WillReturnResult(tt.result)
+
+			default:
+				expectation.WillReturnResult(
+					sqlmock.NewErrorResult(tt.expectedErr),
+				)
+			}
+
+			err := repo.Update(
+				context.Background(),
+				item.ID,
+				anotherUserID,
+				dto.UpdateGroceryRequest{Price: &newPrice},
+				tx,
+			)
+
+			mock.ExpectRollback()
+			require.NoError(t, tx.Rollback())
+
+			require.Error(t, err)
+
+			if tt.dbErr != nil {
+				require.ErrorIs(t, err, tt.dbErr)
+			}
+
+			if tt.expectedErr != nil {
+				require.ErrorIs(t, err, tt.expectedErr)
+			}
+
+			if tt.message != "" {
+				require.ErrorContains(t, err, tt.message)
+			}
+		})
+	}
+}
+
+func TestGroceryRepository_RemoveGroceryItem(t *testing.T) {
+	item := newTestGroceryItem()
+
+	query := `DELETE FROM grocery_list
+		WHERE id = $1 AND user_id = $2`
+
+	t.Run("Success", func(t *testing.T) {
+		repo, mock := setupGroceryRepositoryTest(t)
+		tx := beginGroceryTestTransaction(t, repo.DB, mock)
+
+		mock.ExpectExec(query).
+			WithArgs(item.ID, item.UserID).
+			WillReturnResult(sqlmock.NewResult(0, 1))
+
+		err := repo.RemoveGroceryItem(
+			context.Background(), item.ID, item.UserID, tx,
+		)
+
+		require.NoError(t, err)
+
+		mock.ExpectCommit()
+		require.NoError(t, tx.Commit())
+	})
+
+	tests := []struct {
+		name        string
+		result      driver.Result
+		dbErr       error
+		expectedErr error
+		message     string
+	}{
+		{
+			name:        "Not found for different user",
+			result:      sqlmock.NewResult(0, 0),
+			expectedErr: apperrors.ErrGroceryItemNotFound,
+		},
+		{
+			name:    "Unexpected affected rows",
+			result:  sqlmock.NewResult(0, 2),
+			message: "unexpected number of deleted grocery rows",
+		},
+		{
+			name:  "Database failure",
+			dbErr: errors.New("grocery delete failed"),
+		},
+		{
+			name:        "RowsAffected failure",
+			expectedErr: errors.New("cannot get affected rows"),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo, mock := setupGroceryRepositoryTest(t)
+			tx := beginGroceryTestTransaction(t, repo.DB, mock)
+
+			anotherUserID := uuid.NewString()
+
+			expectation := mock.ExpectExec(query).
+				WithArgs(item.ID, anotherUserID)
+
+			switch {
+			case tt.dbErr != nil:
+				expectation.WillReturnError(tt.dbErr)
+
+			case tt.result != nil:
+				expectation.WillReturnResult(tt.result)
+
+			default:
+				expectation.WillReturnResult(
+					sqlmock.NewErrorResult(tt.expectedErr),
+				)
+			}
+
+			err := repo.RemoveGroceryItem(
+				context.Background(), item.ID, anotherUserID, tx,
+			)
+
+			mock.ExpectRollback()
+			require.NoError(t, tx.Rollback())
+
+			require.Error(t, err)
+
+			if tt.dbErr != nil {
+				require.ErrorIs(t, err, tt.dbErr)
+			}
+
+			if tt.expectedErr != nil {
+				require.ErrorIs(t, err, tt.expectedErr)
+			}
+
+			if tt.message != "" {
+				require.ErrorContains(t, err, tt.message)
+			}
+		})
+	}
 }

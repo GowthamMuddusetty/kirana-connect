@@ -41,6 +41,8 @@ paths:
           $ref: '#/components/responses/InternalError'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /api/v1/auth/login:
     post:
       tags:
@@ -200,6 +202,10 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/AccountInactive'
+        '404':
+          $ref: '#/components/responses/UserNotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /api/v1/groceries:
     post:
       tags:
@@ -733,6 +739,23 @@ components:
                 error:
                   code: GROCERY_NOT_FOUND
                   message: grocery item not found
+    Conflict:
+      description: Email or phone already exists.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            duplicateEmail:
+              value:
+                error:
+                  code: CONFLICT
+                  message: email already exists
+            duplicatePhone:
+              value:
+                error:
+                  code: CONFLICT
+                  message: phone already exists
     InternalError:
       description: An internal server error occurred.
       content:

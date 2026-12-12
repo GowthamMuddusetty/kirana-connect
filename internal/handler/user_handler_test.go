@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/GowthamMuddusetty/kirana-connect/internal/apperrors"
 	"github.com/GowthamMuddusetty/kirana-connect/internal/dto"
 	"github.com/GowthamMuddusetty/kirana-connect/internal/models"
 	"github.com/gin-gonic/gin"
@@ -186,6 +187,96 @@ func TestUserHandler(t *testing.T) {
 			expectedStatus: http.StatusInternalServerError,
 			expectedBody:   "internal server error",
 			unexpectedBody: []string{"database unavailable"},
+		},
+		{
+			name:   "Create User - Duplicate Email",
+			method: "POST",
+			url:    "/auth/register",
+			payload: dto.CreateUserRequest{
+				Name:     "John",
+				Email:    "john@example.com",
+				Phone:    "1234567890",
+				Password: "password123",
+			},
+			setupMock: func(m *MockUserService) {
+				m.On("Register", mock.Anything, mock.Anything).
+					Return(errors.Join(
+						apperrors.ErrEmailAlreadyExists,
+						errors.New("users_email_key"),
+					))
+			},
+			expectedStatus: http.StatusConflict,
+			expectedBody:   "email already exists",
+			unexpectedBody: []string{"users_email_key"},
+		},
+		{
+			name:   "Create User - Duplicate Phone",
+			method: "POST",
+			url:    "/auth/register",
+			payload: dto.CreateUserRequest{
+				Name:     "John",
+				Email:    "john@example.com",
+				Phone:    "1234567890",
+				Password: "password123",
+			},
+			setupMock: func(m *MockUserService) {
+				m.On("Register", mock.Anything, mock.Anything).
+					Return(errors.Join(
+						apperrors.ErrPhoneAlreadyExists,
+						errors.New("users_phone_key"),
+					))
+			},
+			expectedStatus: http.StatusConflict,
+			expectedBody:   "phone number already exists",
+			unexpectedBody: []string{"users_phone_key"},
+		},
+		{
+			name:   "Update User - Duplicate Email",
+			method: "PATCH",
+			url:    "/user/me",
+			payload: dto.UpdateUserRequest{
+				Email: stringPtr("existing@example.com"),
+			},
+			setupMock: func(m *MockUserService) {
+				m.On("UpdateUser", mock.Anything, validID, mock.Anything).
+					Return(errors.Join(
+						apperrors.ErrEmailAlreadyExists,
+						errors.New("users_email_key"),
+					))
+			},
+			expectedStatus: http.StatusConflict,
+			expectedBody:   "email already exists",
+			unexpectedBody: []string{"users_email_key"},
+		},
+		{
+			name:   "Update User - Duplicate Phone",
+			method: "PATCH",
+			url:    "/user/me",
+			payload: dto.UpdateUserRequest{
+				Phone: stringPtr("1234567890"),
+			},
+			setupMock: func(m *MockUserService) {
+				m.On("UpdateUser", mock.Anything, validID, mock.Anything).
+					Return(errors.Join(
+						apperrors.ErrPhoneAlreadyExists,
+						errors.New("users_phone_key"),
+					))
+			},
+			expectedStatus: http.StatusConflict,
+			expectedBody:   "phone number already exists",
+			unexpectedBody: []string{"users_phone_key"},
+		},
+		{
+			name:    "Update User - User Not Found",
+			method:  "PATCH",
+			url:     "/user/me",
+			payload: dto.UpdateUserRequest{Name: &updatedName},
+			setupMock: func(m *MockUserService) {
+				m.On("UpdateUser", mock.Anything, validID, mock.Anything).
+					Return(apperrors.ErrUserNotFound)
+			},
+			expectedStatus: http.StatusNotFound,
+			expectedBody:   "user not found",
 		},
 	}
 

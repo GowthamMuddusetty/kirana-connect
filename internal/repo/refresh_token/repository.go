@@ -3,6 +3,7 @@ package refreshtoken
 import (
 	"context"
 	"database/sql"
+	"fmt"
 
 	"github.com/GowthamMuddusetty/kirana-connect/internal/models"
 )
@@ -15,14 +16,15 @@ func NewRepository(db *sql.DB) *RefreshTokenRepository {
 	return &RefreshTokenRepository{db: db}
 }
 
-func (r *RefreshTokenRepository) GetByHash(ctx context.Context, tokenHash [32]byte) (models.RefreshToken, error) {
-	query := `SELECT BIN_TO_UUID(id),
-                 BIN_TO_UUID(user_id),
-                 BIN_TO_UUID(session_id),
-                 revoked_at, revocation_reason, 
-				 created_at, expires_at
-          FROM refresh_tokens
-          WHERE token_hash = ?`
+func (r *RefreshTokenRepository) GetByHash(
+	ctx context.Context,
+	tokenHash [32]byte,
+) (models.RefreshToken, error) {
+	query := `SELECT id, user_id, session_id,
+		revoked_at, revocation_reason,
+		created_at, expires_at
+		FROM refresh_tokens
+		WHERE token_hash = $1`
 
 	token := models.RefreshToken{
 		TokenHash: tokenHash,
@@ -39,37 +41,51 @@ func (r *RefreshTokenRepository) GetByHash(ctx context.Context, tokenHash [32]by
 	)
 
 	if err != nil {
-		return models.RefreshToken{}, err
+		return models.RefreshToken{}, fmt.Errorf("failed to fetch refresh token: %w", err)
 	}
 
 	return token, nil
 }
 
-func (r *RefreshTokenRepository) RevokeForRotation(ctx context.Context, tx *sql.Tx, tokenHash [32]byte) (bool, error) {
+func (r *RefreshTokenRepository) RevokeForRotation(
+	ctx context.Context,
+	tx *sql.Tx,
+	tokenHash [32]byte,
+) (bool, error) {
 	query := `UPDATE refresh_tokens
-              SET revoked_at = CURRENT_TIMESTAMP,
-			  	revocation_reason = ?
-              WHERE token_hash = ?
-              AND revoked_at IS NULL
-              AND expires_at > CURRENT_TIMESTAMP`
+		SET revoked_at = clock_timestamp(),
+			revocation_reason = $1
+		WHERE token_hash = $2
+		AND revoked_at IS NULL
+		AND expires_at > clock_timestamp()`
 
-	result, err := tx.ExecContext(ctx, query, models.RevocationReasonRotation, tokenHash[:])
+	result, err := tx.ExecContext(
+		ctx, query, models.RevocationReasonRotation, tokenHash[:],
+	)
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("failed to revoke refresh token for rotation: %w", err)
 	}
 
 	rows, err := result.RowsAffected()
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("failed to get affected refresh token rows: %w", err)
+	}
+
+	if rows > 1 {
+		return false, fmt.Errorf("unexpected number of revoked refresh tokens: %d", rows)
 	}
 
 	return rows == 1, nil
 }
 
-func (r *RefreshTokenRepository) CreateWithTx(ctx context.Context, tx *sql.Tx, token models.RefreshToken) error {
+func (r *RefreshTokenRepository) CreateWithTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	token models.RefreshToken,
+) error {
 	query := `INSERT INTO refresh_tokens
-              (user_id, session_id, token_hash, expires_at)
-              VALUES (UUID_TO_BIN(?), UUID_TO_BIN(?), ?, ?)`
+		(user_id, session_id, token_hash, expires_at)
+		VALUES ($1, $2, $3, $4)`
 
 	_, err := tx.ExecContext(
 		ctx,
@@ -80,7 +96,11 @@ func (r *RefreshTokenRepository) CreateWithTx(ctx context.Context, tx *sql.Tx, t
 		token.ExpiresAt,
 	)
 
-	return err
+	if err != nil {
+		return fmt.Errorf("failed to create refresh token: %w", err)
+	}
+
+	return nil
 }
 
 func (r *RefreshTokenRepository) RevokeSessionWithTx(
@@ -90,12 +110,15 @@ func (r *RefreshTokenRepository) RevokeSessionWithTx(
 	reason string,
 ) error {
 	query := `UPDATE refresh_tokens
-              SET revoked_at = CURRENT_TIMESTAMP,
-                  revocation_reason = ?
-              WHERE session_id = UUID_TO_BIN(?)
-              AND revoked_at IS NULL`
+		SET revoked_at = clock_timestamp(),
+			revocation_reason = $1
+		WHERE session_id = $2
+		AND revoked_at IS NULL`
 
 	_, err := tx.ExecContext(ctx, query, reason, sessionID)
+	if err != nil {
+		return fmt.Errorf("failed to revoke session refresh tokens: %w", err)
+	}
 
-	return err
+	return nil
 }

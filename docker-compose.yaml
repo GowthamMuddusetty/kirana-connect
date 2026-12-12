@@ -1,19 +1,23 @@
-version: "3.8"
-
 services:
-  mysql:
-    image: mysql:8.0
-    container_name: mysql
+  postgres:
+    image: postgres:17
+    container_name: postgres
     restart: always
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-      MYSQL_DATABASE: ${DB_NAME}
-      MYSQL_USER: ${DB_USER}
-      MYSQL_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
     ports:
-      - "3306:3306"
+      - "127.0.0.1:5432:5432"
     volumes:
-      - mysql_data:/var/lib/mysql
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
 
   app:
     image: kirana-connect:latest
@@ -22,12 +26,17 @@ services:
       dockerfile: Dockerfile
     container_name: kirana-connect
     restart: always
+
     depends_on:
-      - mysql
+      postgres:
+        condition: service_healthy
+
     ports:
       - "${APP_PORT}:${APP_PORT}"
     env_file:
-      - .env
+      - .env.docker
+
+    stop_grace_period: 20s
 
 volumes:
-  mysql_data:
+  postgres_data:

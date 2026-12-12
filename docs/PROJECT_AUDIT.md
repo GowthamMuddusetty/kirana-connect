@@ -1,5 +1,8 @@
 # KiranaConnect — Current Project Audit
 
+> Historical snapshot dated 2026-12-02 (MySQL baseline). For current PostgreSQL state see [Part 02](features/02-safe-migrations.md) and [Project State](PROJECT_STATE.md). Original findings below are retained as historical evidence.
+
+
 **Audit date:** 2026-12-02
 **Scope:** Current local working tree at `D:\kirana-connect\backend\kirana-connect`; the code includes uncommitted grocery repository and test changes.
 **Purpose:** Give a future conversation a factual starting point for a new sequential production roadmap. This document is an audit, not that roadmap.

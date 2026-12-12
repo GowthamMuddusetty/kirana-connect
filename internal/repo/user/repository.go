@@ -6,13 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/GowthamMuddusetty/kirana-connect/internal/apperrors"
 	"github.com/GowthamMuddusetty/kirana-connect/internal/dto"
 	"github.com/GowthamMuddusetty/kirana-connect/internal/models"
 	"github.com/GowthamMuddusetty/kirana-connect/pkg/utils"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -20,8 +20,9 @@ type UserRepository struct {
 	DB *sql.DB
 }
 
-func (repo *UserRepository) Insert(payload dto.CreateUserRequest, tx *sql.Tx) (models.User, error) {
+func (repo *UserRepository) Insert(ctx context.Context, payload dto.CreateUserRequest, tx *sql.Tx) (models.User, error) {
 	newUUID := uuid.New().String()
+	payload.Email = strings.ToLower(payload.Email)
 
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(payload.Password), bcrypt.DefaultCost)
 	if err != nil {
@@ -29,29 +30,45 @@ func (repo *UserRepository) Insert(payload dto.CreateUserRequest, tx *sql.Tx) (m
 	}
 
 	query := fmt.Sprintf(
-		"INSERT INTO %s (id, name, email, phone, password_hash) VALUES (UUID_TO_BIN(?), ?, ?, ?, ?)",
+		`INSERT INTO %s (id, name, email, phone, password_hash)
+		VALUES ($1, $2, $3, $4, $5)
+		RETURNING status, created_at, updated_at`,
 		utils.USERS,
 	)
 
-	_, err = tx.Exec(query, newUUID, payload.Name, payload.Email, payload.Phone, string(hashedPassword))
-	if err != nil {
-		return models.User{}, fmt.Errorf("failed to insert user: %w", err)
-	}
+	var user models.User
 
+	err = tx.QueryRowContext(ctx,
+		query,
+		newUUID,
+		payload.Name,
+		payload.Email,
+		payload.Phone,
+		string(hashedPassword),
+	).Scan(
+		&user.Status,
+		&user.CreatedAt,
+		&user.UpdatedAt,
+	)
+
+	if err != nil {
+		return models.User{}, fmt.Errorf("failed to insert user: %w", mapUserDBError(err))
+	}
 	return models.User{
 		ID:        newUUID,
 		Name:      payload.Name,
 		Email:     payload.Email,
 		Phone:     payload.Phone,
-		Status:    models.UserStatusActive,
-		CreatedAt: time.Now(),
-		UpdatedAt: time.Now(),
+		Status:    user.Status,
+		CreatedAt: user.CreatedAt,
+		UpdatedAt: user.UpdatedAt,
 	}, nil
 }
 
-func (repo *UserRepository) GetAll(ctx context.Context) ([]models.User, error) {
+func (repo *UserRepository) GetAll(ctx context.Context) (users []models.User, runErr error) {
 	query := fmt.Sprintf(
-		"SELECT BIN_TO_UUID(id), name, email, phone, status, created_at, updated_at FROM %s",
+		`SELECT id, name, email, phone, status, created_at, updated_at
+		FROM %s`,
 		utils.USERS,
 	)
 
@@ -59,9 +76,18 @@ func (repo *UserRepository) GetAll(ctx context.Context) ([]models.User, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch users: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
 
-	users := make([]models.User, 0)
+	// Preserve any error that occurs while closing database rows.
+	defer func() {
+		if err := rows.Close(); err != nil {
+			runErr = errors.Join(
+				runErr,
+				fmt.Errorf("closing user rows: %w", err),
+			)
+		}
+	}()
+
+	users = make([]models.User, 0)
 
 	for rows.Next() {
 		var u models.User
@@ -89,7 +115,8 @@ func (repo *UserRepository) GetAll(ctx context.Context) ([]models.User, error) {
 
 func (repo *UserRepository) GetById(ctx context.Context, userID string) (models.User, error) {
 	query := fmt.Sprintf(
-		"SELECT BIN_TO_UUID(id), name, email, phone, status, created_at, updated_at FROM %s WHERE id = UUID_TO_BIN(?)",
+		`SELECT id, name, email, phone, status, created_at, updated_at
+		FROM %s WHERE id = $1`,
 		utils.USERS,
 	)
 
@@ -116,18 +143,19 @@ func (repo *UserRepository) GetById(ctx context.Context, userID string) (models.
 }
 
 func (repo *UserRepository) GetByEmail(ctx context.Context, email string) (models.User, error) {
+	email = strings.ToLower(email)
 	query := fmt.Sprintf(
 		`SELECT
-			BIN_TO_UUID(id),
-			name,
-			email,
-			phone,
-			password_hash,
-			status,
-			created_at,
-			updated_at
+		id,
+		name,
+		email,
+		phone,
+		password_hash,
+		status,
+		created_at,
+		updated_at
 		FROM %s
-		WHERE email = ?`,
+		WHERE email = $1`,
 		utils.USERS,
 	)
 
@@ -155,21 +183,23 @@ func (repo *UserRepository) GetByEmail(ctx context.Context, email string) (model
 	return user, nil
 }
 
-func (repo *UserRepository) UpdateUser(userID string, payload dto.UpdateUserRequest, tx *sql.Tx) error {
+func (repo *UserRepository) UpdateUser(ctx context.Context, userID string, payload dto.UpdateUserRequest, tx *sql.Tx) error {
 	setClause := []string{}
 	values := []any{}
 
 	if payload.Name != nil {
-		setClause = append(setClause, "name = ?")
 		values = append(values, *payload.Name)
+		setClause = append(setClause, fmt.Sprintf("name = $%d", len(values)))
 	}
+
 	if payload.Email != nil {
-		setClause = append(setClause, "email = ?")
-		values = append(values, *payload.Email)
+		values = append(values, strings.ToLower(*payload.Email))
+		setClause = append(setClause, fmt.Sprintf("email = $%d", len(values)))
 	}
+
 	if payload.Phone != nil {
-		setClause = append(setClause, "phone = ?")
 		values = append(values, *payload.Phone)
+		setClause = append(setClause, fmt.Sprintf("phone = $%d", len(values)))
 	}
 
 	if len(setClause) == 0 {
@@ -179,14 +209,15 @@ func (repo *UserRepository) UpdateUser(userID string, payload dto.UpdateUserRequ
 	values = append(values, userID)
 
 	query := fmt.Sprintf(
-		"UPDATE %s SET %s WHERE id = UUID_TO_BIN(?)",
+		"UPDATE %s SET %s WHERE id = $%d",
 		utils.USERS,
 		strings.Join(setClause, ", "),
+		len(values),
 	)
 
-	res, err := tx.Exec(query, values...)
+	res, err := tx.ExecContext(ctx, query, values...)
 	if err != nil {
-		return fmt.Errorf("failed to update user: %w", err)
+		return fmt.Errorf("failed to update user: %w", mapUserDBError(err))
 	}
 
 	rows, err := res.RowsAffected()
@@ -194,9 +225,30 @@ func (repo *UserRepository) UpdateUser(userID string, payload dto.UpdateUserRequ
 		return fmt.Errorf("failed to get rows affected: %w", err)
 	}
 
+	if rows == 0 {
+		return fmt.Errorf("%w: %s", apperrors.ErrUserNotFound, userID)
+	}
+
 	if rows != 1 {
-		return fmt.Errorf("no user found for id: %s", userID)
+		return fmt.Errorf("unexpected number of updated user rows: %d", rows)
 	}
 
 	return nil
+}
+
+// Maps PostgreSQL unique constraint violations to application errors.
+func mapUserDBError(err error) error {
+	var pgErr *pgconn.PgError
+
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		switch pgErr.ConstraintName {
+		case "users_email_key":
+			return errors.Join(apperrors.ErrEmailAlreadyExists, err)
+
+		case "users_phone_key":
+			return errors.Join(apperrors.ErrPhoneAlreadyExists, err)
+		}
+	}
+
+	return err
 }
