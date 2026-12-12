@@ -58,8 +58,20 @@ func (h *UserHandler) Register(c *gin.Context) {
 	}
 
 	if err := h.service.Register(c.Request.Context(), req); err != nil {
-		logger.Logger.Errorf("failed to register user: %v", err)
-		respondWithInternalServerError(c)
+		switch {
+		case errors.Is(err, apperrors.ErrEmailAlreadyExists):
+			response.Error(c, http.StatusConflict,
+				apperrors.CodeConflict, "email already exists")
+
+		case errors.Is(err, apperrors.ErrPhoneAlreadyExists):
+			response.Error(c, http.StatusConflict,
+				apperrors.CodeConflict, "phone number already exists")
+
+		default:
+			logger.Logger.Errorf("failed to register user: %v", err)
+			respondWithInternalServerError(c)
+		}
+
 		return
 	}
 
@@ -126,8 +138,24 @@ func (h *UserHandler) UpdateUser(c *gin.Context) {
 	}
 
 	if err := h.service.UpdateUser(c.Request.Context(), userID, req); err != nil {
-		logger.Logger.Errorf("failed to update user: %v", err)
-		respondWithInternalServerError(c)
+		switch {
+		case errors.Is(err, apperrors.ErrEmailAlreadyExists):
+			response.Error(c, http.StatusConflict,
+				apperrors.CodeConflict, "email already exists")
+
+		case errors.Is(err, apperrors.ErrPhoneAlreadyExists):
+			response.Error(c, http.StatusConflict,
+				apperrors.CodeConflict, "phone number already exists")
+
+		case errors.Is(err, apperrors.ErrUserNotFound):
+			response.Error(c, http.StatusNotFound,
+				apperrors.CodeUserNotFound, "user not found")
+
+		default:
+			logger.Logger.Errorf("failed to update user: %v", err)
+			respondWithInternalServerError(c)
+		}
+
 		return
 	}
 

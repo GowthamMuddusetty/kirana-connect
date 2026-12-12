@@ -114,7 +114,7 @@ func (s *UserService) Login(ctx context.Context, payload dto.LoginRequest) (dto.
 
 func (s *UserService) Register(ctx context.Context, req dto.CreateUserRequest) error {
 	return s.txManager.WithinTransaction(ctx, func(tx *sql.Tx) error {
-		_, err := s.UserRepo.Insert(req, tx)
+		_, err := s.UserRepo.Insert(ctx, req, tx)
 		return err
 	})
 }
@@ -138,7 +138,7 @@ func (s *UserService) GetUserById(ctx context.Context, userID string) (dto.UserP
 
 func (s *UserService) UpdateUser(ctx context.Context, userID string, payload dto.UpdateUserRequest) error {
 	return s.txManager.WithinTransaction(ctx, func(tx *sql.Tx) error {
-		return s.UserRepo.UpdateUser(userID, payload, tx)
+		return s.UserRepo.UpdateUser(ctx, userID, payload, tx)
 	})
 }
 

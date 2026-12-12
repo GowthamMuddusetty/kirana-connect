@@ -1,7 +1,7 @@
 # F0.2 — OpenAPI and Swagger Documentation
 
-Last updated: 2026-12-02
-Status: Implemented and verified. OpenAPI validation, route parity tests, Swagger UI and real MySQL grocery regression tests passed.
+Last updated: 2026-12-12
+Status: Implemented; historical Part 01 validation and Part 02 PostgreSQL runtime checks passed. Updated response definitions require final validation.
 Roadmap: [Part 01 / historical F0.2](../ROADMAP.md) · [Project state](../PROJECT_STATE.md)
 
 ## 1. Purpose
@@ -19,7 +19,7 @@ The developer supplied the OpenAPI YAML and a repository Explorer screenshot. Th
 | `internal/swaggerui/swagger.go` | Swagger UI implementation |
 | `internal/swaggerui/swagger_test.go` | Swagger UI test file |
 
-The exact Go implementation, UI URL and test execution results have not been inspected.
+Swagger UI was opened at `http://localhost:1711/swagger/index.html` in the PostgreSQL Docker environment. The uncached Go suite including Swagger tests passed before these final YAML edits.
 
 ## 3. Documented API operations
 
@@ -37,7 +37,7 @@ The exact Go implementation, UI URL and test execution results have not been ins
 | PATCH | `/api/v1/groceries/{id}` | Update a grocery item |
 | DELETE | `/api/v1/groceries/{id}` | Remove a grocery item |
 
-The specification documents 11 operations. Authentication endpoints are public; profile and grocery endpoints declare JWT Bearer authentication. The old account deletion route is not present in this specification; verify actual routing.
+The specification documents 11 operations. Authentication endpoints are public; profile and grocery endpoints declare JWT Bearer authentication. The old account deletion route is not present in this specification; the runtime route list also excludes it.
 
 ## 4. API response contract
 
@@ -61,7 +61,7 @@ Error example (HTTP 401):
 {"error":{"code":"INVALID_SESSION","message":"invalid or expired session"}}
 ```
 
-Create operations document HTTP 201. The specification also defines HTTP 400, 401, 403, 404 and 500 where applicable. Reusable schemas cover requests, profile, tokens, grocery items, list metadata and errors. Grocery IDs use UUID format; grocery list currently has no pagination or filters. Refresh rotation requires clients to replace the old refresh token.
+Create operations document HTTP 201. The specification also defines HTTP 400, 401, 403, 404, 409 and 500 where applicable. Reusable schemas cover requests, profile, tokens, grocery items, list metadata and errors. Grocery IDs use UUID format; grocery list currently has no pagination or filters. Refresh rotation requires clients to replace the old refresh token.
 
 ## 5. Verification checklist
 
@@ -91,3 +91,7 @@ API contracts, OpenAPI vs Swagger UI, reusable schemas, Bearer authentication, A
 ## 8. Next feature
 
 After Part 01 closure, follow Part 02 — Safe migrations and reproducible local environments. API convention fixes and full contract coverage are planned for Part 03 and later testing parts. No API contract changes were made in Part 01.
+
+## Part 02 update (2026-12-12)
+
+Swagger opened on fresh PostgreSQL Docker environment; all 11 routes registered and uncached route-parity tests passed. Core REST flows were exercised. Duplicate email conflict returned; code maps duplicate email and phone to 409. The updated YAML documents 409 for registration/profile updates and 404 for profile updates; rerun validation before PR; full contract validation and Hoppscotch import remain pending. See [Part 02 report](02-safe-migrations.md).

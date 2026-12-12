@@ -26,8 +26,8 @@ type MockUserRepository struct {
 	mock.Mock
 }
 
-func (m *MockUserRepository) Insert(payload dto.CreateUserRequest, tx *sql.Tx) (models.User, error) {
-	args := m.Called(payload, tx)
+func (m *MockUserRepository) Insert(ctx context.Context, payload dto.CreateUserRequest, tx *sql.Tx) (models.User, error) {
+	args := m.Called(ctx, payload, tx)
 	return args.Get(0).(models.User), args.Error(1)
 }
 
@@ -46,8 +46,8 @@ func (m *MockUserRepository) GetByEmail(ctx context.Context, email string) (mode
 	return args.Get(0).(models.User), args.Error(1)
 }
 
-func (m *MockUserRepository) UpdateUser(userID string, payload dto.UpdateUserRequest, tx *sql.Tx) error {
-	args := m.Called(userID, payload, tx)
+func (m *MockUserRepository) UpdateUser(ctx context.Context, userID string, payload dto.UpdateUserRequest, tx *sql.Tx) error {
+	args := m.Called(ctx, userID, payload, tx)
 	return args.Error(0)
 }
 
@@ -297,7 +297,7 @@ func TestCreateUser_Success(t *testing.T) {
 	}
 
 	sqlMock.ExpectBegin()
-	mockRepo.On("Insert", payload, mock.AnythingOfType("*sql.Tx")).Return(expectedUser, nil).Once()
+	mockRepo.On("Insert", mock.Anything, payload, mock.AnythingOfType("*sql.Tx")).Return(expectedUser, nil).Once()
 	sqlMock.ExpectCommit()
 
 	err = s.Register(context.Background(), payload)
@@ -321,7 +321,7 @@ func TestCreateUser_UnexpectedFailureRollsBackAndReturnsError(t *testing.T) {
 	internalError := fmt.Errorf("db connection error")
 
 	sqlMock.ExpectBegin()
-	mockRepo.On("Insert", payload, mock.AnythingOfType("*sql.Tx")).Return(models.User{}, internalError).Once()
+	mockRepo.On("Insert", mock.Anything, payload, mock.AnythingOfType("*sql.Tx")).Return(models.User{}, internalError).Once()
 	sqlMock.ExpectRollback()
 
 	err = s.Register(context.Background(), payload)
@@ -343,7 +343,7 @@ func TestRegister_TransactionBeginFailure(t *testing.T) {
 	err = s.Register(context.Background(), dto.CreateUserRequest{})
 
 	assert.ErrorIs(t, err, beginErr)
-	userRepo.AssertNotCalled(t, "Insert", mock.Anything, mock.Anything)
+	userRepo.AssertNotCalled(t, "Insert", mock.Anything, mock.Anything, mock.Anything)
 	require.NoError(t, sqlMock.ExpectationsWereMet())
 }
 
@@ -356,7 +356,7 @@ func TestRegister_TransactionCommitFailure(t *testing.T) {
 	payload := dto.CreateUserRequest{Email: "chintu@example.com"}
 	commitErr := fmt.Errorf("cannot commit transaction")
 	sqlMock.ExpectBegin()
-	userRepo.On("Insert", payload, mock.AnythingOfType("*sql.Tx")).Return(models.User{}, nil).Once()
+	userRepo.On("Insert", mock.Anything, payload, mock.AnythingOfType("*sql.Tx")).Return(models.User{}, nil).Once()
 	sqlMock.ExpectCommit().WillReturnError(commitErr)
 
 	err = s.Register(context.Background(), payload)
@@ -425,7 +425,7 @@ func TestUpdateUser_Success(t *testing.T) {
 
 	// Setup expectation
 	sqlMock.ExpectBegin()
-	mockRepo.On("UpdateUser", userID, payload, mock.AnythingOfType("*sql.Tx")).Return(nil).Once()
+	mockRepo.On("UpdateUser", mock.Anything, userID, payload, mock.AnythingOfType("*sql.Tx")).Return(nil).Once()
 	sqlMock.ExpectCommit()
 
 	// Execute

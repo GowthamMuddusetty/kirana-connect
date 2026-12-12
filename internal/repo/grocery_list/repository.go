@@ -6,120 +6,127 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/GowthamMuddusetty/kirana-connect/internal/apperrors"
 	"github.com/GowthamMuddusetty/kirana-connect/internal/dto"
 	"github.com/GowthamMuddusetty/kirana-connect/internal/models"
-	"github.com/GowthamMuddusetty/kirana-connect/pkg/logger"
-	"github.com/GowthamMuddusetty/kirana-connect/pkg/utils"
-
-	"github.com/google/uuid"
 )
 
 type GroceryRepository struct {
 	DB *sql.DB
 }
 
-func (repo *GroceryRepository) Create(grocery_item dto.CreateGroceryRequest, tableName string, userID string, tx *sql.Tx) (models.GroceryItem, error) {
-	newUUID := uuid.New().String()
-	loc, err := time.LoadLocation("Asia/Kolkata")
-	if err != nil {
-		loc = time.UTC
-	}
-	currentTime := time.Now().In(loc)
-	formattedTime := currentTime.Format("2006-01-02 15:04:05")
+func (repo *GroceryRepository) Create(
+	ctx context.Context,
+	groceryItem dto.CreateGroceryRequest,
+	userID string,
+	tx *sql.Tx,
+) (models.GroceryItem, error) {
+	query := `INSERT INTO grocery_list
+		(item_name, quantity, category, price, user_id)
+		VALUES ($1, $2, $3, $4, $5)
+		RETURNING id, added_date`
 
-	query := fmt.Sprintf(
-		"INSERT INTO %s (id, item_name, quantity, category, added_date, price, user_id) VALUES (UUID_TO_BIN(?), ?, ?, ?, ?, ?, UUID_TO_BIN(?))",
-		tableName,
+	var item models.GroceryItem
+
+	err := tx.QueryRowContext(
+		ctx,
+		query,
+		groceryItem.ItemName,
+		groceryItem.Quantity,
+		groceryItem.Category,
+		groceryItem.Price,
+		userID,
+	).Scan(
+		&item.ID,
+		&item.AddedDate,
 	)
 
-	_, err = tx.Exec(query, newUUID, grocery_item.ItemName, grocery_item.Quantity, grocery_item.Category, formattedTime, grocery_item.Price, userID)
 	if err != nil {
-		return models.GroceryItem{}, fmt.Errorf("failed to create record: %w", err)
+		return models.GroceryItem{}, fmt.Errorf("failed to create grocery item: %w", err)
 	}
 
-	return models.GroceryItem{
-		ID:        newUUID,
-		ItemName:  grocery_item.ItemName,
-		Quantity:  grocery_item.Quantity,
-		Category:  grocery_item.Category,
-		AddedDate: currentTime,
-		Price:     grocery_item.Price,
-		UserID:    userID,
-	}, nil
+	item.ItemName = groceryItem.ItemName
+	item.Quantity = groceryItem.Quantity
+	item.Category = groceryItem.Category
+	item.Price = groceryItem.Price
+	item.UserID = userID
+
+	return item, nil
 }
 
-func (repo *GroceryRepository) List(ctx context.Context, userID string, tableName string, db_fields []string) ([]models.GroceryItem, error) {
+func (repo *GroceryRepository) List(
+	ctx context.Context,
+	userID string,
+) (groceryItems []models.GroceryItem, runErr error) {
 	query := `SELECT id, item_name, quantity, category,
-                 added_date, price, user_id
-          FROM grocery_list
-          WHERE user_id = UUID_TO_BIN(?)`
+		added_date, price, user_id
+		FROM grocery_list
+		WHERE user_id = $1`
 
 	rows, err := repo.DB.QueryContext(ctx, query, userID)
 	if err != nil {
-		return nil, fmt.Errorf("failed to fetch records: %w", err)
+		return nil, fmt.Errorf("failed to fetch grocery items: %w", err)
 	}
+
+	// Preserve any error that occurs while closing rows.
 	defer func() {
 		if err := rows.Close(); err != nil {
-			logger.Logger.Errorf("failed to close rows: %v", err)
+			runErr = errors.Join(
+				runErr,
+				fmt.Errorf("failed to close grocery rows: %w", err),
+			)
 		}
 	}()
 
-	groceryItems := make([]models.GroceryItem, 0)
+	groceryItems = make([]models.GroceryItem, 0)
 
 	for rows.Next() {
 		var item models.GroceryItem
-		var idBytes, userIDBytes []byte
-		var addedDate time.Time
 
 		err := rows.Scan(
-			&idBytes,
+			&item.ID,
 			&item.ItemName,
 			&item.Quantity,
 			&item.Category,
-			&addedDate,
+			&item.AddedDate,
 			&item.Price,
-			&userIDBytes,
+			&item.UserID,
 		)
 		if err != nil {
-			return nil, fmt.Errorf("failed to scan row: %w", err)
+			return nil, fmt.Errorf("failed to scan grocery item: %w", err)
 		}
 
-		item.ID = utils.ConvertBinaryToUUID(idBytes)
-		item.UserID = utils.ConvertBinaryToUUID(userIDBytes)
-		item.AddedDate = addedDate
 		groceryItems = append(groceryItems, item)
 	}
 
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("failed to fetch records: %w", err)
+		return nil, fmt.Errorf("failed to iterate grocery rows: %w", err)
 	}
 
 	return groceryItems, nil
 }
 
-func (repo *GroceryRepository) GetByID(ctx context.Context, groceryId string, userID string, dbFields []string) (models.GroceryItem, error) {
-	query := `
-		SELECT BIN_TO_UUID(id), item_name, quantity,
-		       category, added_date, price, BIN_TO_UUID(user_id)
+func (repo *GroceryRepository) GetByID(
+	ctx context.Context,
+	groceryID string,
+	userID string,
+) (models.GroceryItem, error) {
+	query := `SELECT id, item_name, quantity,
+		category, added_date, price, user_id
 		FROM grocery_list
-		WHERE id = UUID_TO_BIN(?) AND user_id = UUID_TO_BIN(?)
-	`
+		WHERE id = $1 AND user_id = $2`
 
-	logger.Logger.Debug(query)
+	var item models.GroceryItem
 
-	var groceryItem models.GroceryItem
-
-	err := repo.DB.QueryRowContext(ctx, query, groceryId, userID).Scan(
-		&groceryItem.ID,
-		&groceryItem.ItemName,
-		&groceryItem.Quantity,
-		&groceryItem.Category,
-		&groceryItem.AddedDate,
-		&groceryItem.Price,
-		&groceryItem.UserID,
+	err := repo.DB.QueryRowContext(ctx, query, groceryID, userID).Scan(
+		&item.ID,
+		&item.ItemName,
+		&item.Quantity,
+		&item.Category,
+		&item.AddedDate,
+		&item.Price,
+		&item.UserID,
 	)
 
 	if errors.Is(err, sql.ErrNoRows) {
@@ -127,47 +134,56 @@ func (repo *GroceryRepository) GetByID(ctx context.Context, groceryId string, us
 	}
 
 	if err != nil {
-		return models.GroceryItem{}, fmt.Errorf("failed to fetch record: %w", err)
+		return models.GroceryItem{}, fmt.Errorf("failed to fetch grocery item: %w", err)
 	}
 
-	return groceryItem, nil
+	return item, nil
 }
 
-func (repo *GroceryRepository) Update(groceryId string, userID string, payload dto.UpdateGroceryRequest, tx *sql.Tx) error {
+func (repo *GroceryRepository) Update(
+	ctx context.Context,
+	groceryID string,
+	userID string,
+	payload dto.UpdateGroceryRequest,
+	tx *sql.Tx,
+) error {
 	setClause := []string{}
 	values := []any{}
 
 	if payload.ItemName != nil {
-		setClause = append(setClause, "item_name = ?")
 		values = append(values, *payload.ItemName)
+		setClause = append(setClause, fmt.Sprintf("item_name = $%d", len(values)))
 	}
+
 	if payload.Quantity != nil {
-		setClause = append(setClause, "quantity = ?")
 		values = append(values, *payload.Quantity)
+		setClause = append(setClause, fmt.Sprintf("quantity = $%d", len(values)))
 	}
+
 	if payload.Category != nil {
-		setClause = append(setClause, "category = ?")
 		values = append(values, *payload.Category)
+		setClause = append(setClause, fmt.Sprintf("category = $%d", len(values)))
 	}
+
 	if payload.Price != nil {
-		setClause = append(setClause, "price = ?")
 		values = append(values, *payload.Price)
+		setClause = append(setClause, fmt.Sprintf("price = $%d", len(values)))
 	}
 
 	if len(setClause) == 0 {
 		return fmt.Errorf("no valid fields to update")
 	}
 
-	values = append(values, groceryId, userID)
+	values = append(values, groceryID, userID)
 
 	query := fmt.Sprintf(
-		"UPDATE %s SET %s WHERE id = UUID_TO_BIN(?) AND user_id = UUID_TO_BIN(?)",
-		utils.GROCERY,
+		"UPDATE grocery_list SET %s WHERE id = $%d AND user_id = $%d",
 		strings.Join(setClause, ", "),
+		len(values)-1,
+		len(values),
 	)
-	logger.Logger.Debug(query)
 
-	res, err := tx.Exec(query, values...)
+	res, err := tx.ExecContext(ctx, query, values...)
 	if err != nil {
 		return fmt.Errorf("failed to update grocery item: %w", err)
 	}
@@ -177,21 +193,27 @@ func (repo *GroceryRepository) Update(groceryId string, userID string, payload d
 		return fmt.Errorf("failed to get rows affected: %w", err)
 	}
 
-	if rows != 1 {
+	if rows == 0 {
 		return apperrors.ErrGroceryItemNotFound
+	}
+
+	if rows != 1 {
+		return fmt.Errorf("unexpected number of updated grocery rows: %d", rows)
 	}
 
 	return nil
 }
 
-func (repo *GroceryRepository) RemoveGroceryItem(groceryId string, userID string, tx *sql.Tx) error {
-	query := fmt.Sprintf(
-		"DELETE FROM %s WHERE id = UUID_TO_BIN(?) AND user_id = UUID_TO_BIN(?)",
-		utils.GROCERY,
-	)
-	logger.Logger.Debug(query)
+func (repo *GroceryRepository) RemoveGroceryItem(
+	ctx context.Context,
+	groceryID string,
+	userID string,
+	tx *sql.Tx,
+) error {
+	query := `DELETE FROM grocery_list
+		WHERE id = $1 AND user_id = $2`
 
-	res, err := tx.Exec(query, groceryId, userID)
+	res, err := tx.ExecContext(ctx, query, groceryID, userID)
 	if err != nil {
 		return fmt.Errorf("failed to delete grocery item: %w", err)
 	}
@@ -201,8 +223,12 @@ func (repo *GroceryRepository) RemoveGroceryItem(groceryId string, userID string
 		return fmt.Errorf("failed to get rows affected: %w", err)
 	}
 
-	if rows != 1 {
+	if rows == 0 {
 		return apperrors.ErrGroceryItemNotFound
+	}
+
+	if rows != 1 {
+		return fmt.Errorf("unexpected number of deleted grocery rows: %d", rows)
 	}
 
 	return nil

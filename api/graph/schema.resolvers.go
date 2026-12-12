@@ -6,91 +6,29 @@ package graph
 
 import (
 	"context"
-	"fmt"
+	"errors"
 
 	"github.com/GowthamMuddusetty/kirana-connect/api/graph/model"
-	"github.com/GowthamMuddusetty/kirana-connect/internal/database"
-	"github.com/GowthamMuddusetty/kirana-connect/internal/dto"
-	"github.com/GowthamMuddusetty/kirana-connect/pkg/logger"
-	"github.com/GowthamMuddusetty/kirana-connect/pkg/utils"
 )
 
-// AddGrocery is the resolver for the addGrocery field.
-func (r *mutationResolver) AddGrocery(ctx context.Context, input model.NewGrocery) (*model.Grocery, error) {
-	tx, err := database.GetClient().BeginTx(ctx, nil)
-	if err != nil {
-		return nil, fmt.Errorf("failed to start transaction: %w", err)
-	}
-
-	// Convert GraphQL model (input) to database model (GroceryItem)
-	groceryItem := dto.CreateGroceryRequest{
-		ItemName: input.ItemName,
-		Quantity: int(input.Quantity),
-		Category: input.Category,
-	}
-
-	insertedRecord, err := r.GroceryRepo.Create(groceryItem, utils.GROCERY, input.UserID, tx)
-	if err != nil {
-		_ = tx.Rollback()
-		logger.Logger.Errorf("failed to insert grocery: %v", err)
-		return nil, fmt.Errorf("failed to insert grocery item into db: %w", err)
-	}
-
-	// Commit Transaction
-	err = tx.Commit()
-	if err != nil {
-		return &model.Grocery{}, fmt.Errorf("failed to commit transaction: %v", err)
-	}
-
-	// Convert back to GraphQL model for response
-	return &model.Grocery{
-		ID:        insertedRecord.ID,
-		ItemName:  insertedRecord.ItemName,
-		Quantity:  int32(insertedRecord.Quantity),
-		Category:  insertedRecord.Category,
-		AddedDate: insertedRecord.AddedDate.Format("2006-01-02T15:04:05Z"),
-	}, nil
+func (r *mutationResolver) AddGrocery(
+	ctx context.Context,
+	input model.NewGrocery,
+) (*model.Grocery, error) {
+	return nil, errors.New("GraphQL grocery creation is currently disabled")
 }
 
-// GroceryList is the resolver for the groceryList field.
-func (r *queryResolver) GroceryList(ctx context.Context) ([]*model.Grocery, error) {
-	// The GraphQL server has no authentication context; an empty owner fails closed.
-	grocery_items, err := r.GroceryRepo.List(ctx, "", utils.GROCERY, []string{})
-	if err != nil {
-		return nil, fmt.Errorf("failed to fetch grocery items: %w", err)
-	}
-
-	// Convert repository model to GraphQL model
-	var groceries []*model.Grocery
-	for _, item := range grocery_items {
-		groceries = append(groceries, &model.Grocery{
-			ID:        item.ID,
-			ItemName:  item.ItemName,
-			Quantity:  int32(item.Quantity),
-			Category:  item.Category,
-			AddedDate: item.AddedDate.Format("2006-01-02T15:04:05Z"),
-		})
-	}
-
-	return groceries, nil
+func (r *queryResolver) GroceryList(
+	ctx context.Context,
+) ([]*model.Grocery, error) {
+	return nil, errors.New("GraphQL grocery listing is currently disabled")
 }
 
-// GroceryByID is the resolver for the groceryById field.
-func (r *queryResolver) GroceryByID(ctx context.Context, id string) (*model.Grocery, error) {
-	groceryItemTypes, err := r.GroceryRepo.GetByID(ctx, id, "", []string{})
-	if err != nil {
-		return nil, fmt.Errorf("failed to fetch grocery item: %w", err)
-	}
-
-	groceryItemGql := &model.Grocery{
-		ID:        groceryItemTypes.ID,
-		ItemName:  groceryItemTypes.ItemName,
-		Quantity:  int32(groceryItemTypes.Quantity),
-		Category:  groceryItemTypes.Category,
-		AddedDate: groceryItemTypes.AddedDate.String(),
-	}
-
-	return groceryItemGql, nil
+func (r *queryResolver) GroceryByID(
+	ctx context.Context,
+	id string,
+) (*model.Grocery, error) {
+	return nil, errors.New("GraphQL grocery lookup is currently disabled")
 }
 
 // Mutation returns MutationResolver implementation.

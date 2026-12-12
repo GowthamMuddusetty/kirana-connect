@@ -1,10 +1,10 @@
 # KiranaConnect — Sequential Production Roadmap (V3.0)
 
-**Baseline:** Codex audit dated 2026-12-02. **Status (2026-12-03):** Part 01 merged via PR #18 and closed for progression with documented limitations. Parts 02–37 retain their original planned order and scope.
+**Baseline:** Codex audit dated 2026-12-02. **Status (2026-12-12):** Part 01 merged via PR #18. Part 02 PostgreSQL implementation and core local checks passed; PR and acceptance dispositions pending. Parts 03–37 retain planned order with PostgreSQL terminology and updated carry-over scope.
 
 ## Start here
 
-KiranaConnect helps local grocery shops sell to nearby customers and deliver through their own staff. Build one Go/Gin/MySQL application first, then a responsive React/TypeScript application alongside each relevant backend feature. Do not jump between separate tracks.
+KiranaConnect helps local grocery shops sell to nearby customers and deliver through their own staff. Build one Go/Gin/PostgreSQL application first, then a responsive React/TypeScript application alongside each relevant backend feature. Do not jump between separate tracks.
 
 Read one numbered part at a time. Each part is one new ChatGPT conversation (split into smaller chats if necessary). Complete backend, UI where listed, tests, documentation and Git review before starting the next part. Optional parts may be marked skipped with a reason; a conditional part is required only if its business model is chosen. If a required part depends on a skipped capability, explicitly adapt its scope before continuing.
 
@@ -141,6 +141,8 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ## Part 02 — Safe migrations and reproducible local environments
 
+**Progress (2026-12-12):** PostgreSQL 17 fresh-development transition, safe runner, local environment and core integration checks implemented. Historical MySQL upgrade unsupported; preserve old data and use a separately planned backed-up transfer if needed. See `docs/features/02-safe-migrations.md` for evidence, recovery and remaining acceptance items. PR pending. Original scope below is retained as acceptance history, not a claim that all checks passed.
+
 **Carry-over from Part 01:** Once the isolated test environment is ready, repeat all six grocery regression cases against a fresh application image. Confirm PR #18 check outcomes and exact Git identifiers if still outstanding. See `docs/features/01-baseline.md`.
 
 **Priority:** Required.
@@ -162,7 +164,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 02: Safe migrations and reproducible local environments
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 02 — Safe migrations and reproducible local environments. Priority: Required.
 Dependencies: Complete or explicitly disposition Part 01; all earlier required prerequisites remain in effect. Read docs/features/01-baseline.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/01-baseline.md, and docs/database-schema.md, docs/dependency-map.md, docs/features/authentication.md, docs/features/openapi-swagger.md. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -189,6 +191,8 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ## Part 03 — Finish API conventions and fix functional errors
 
+**Carry-over from Part 02:** Email normalization and duplicate email/phone conflict mapping are implemented; verify remaining HTTP conflict cases, no-op writes, and align OpenAPI without reimplementing completed code. PostgreSQL is the database for all new tests.
+
 **Priority:** Required.
 **Before starting:** Complete or explicitly disposition Part 02; all earlier required prerequisites remain in effect. Read docs/features/02-safe-migrations.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 
@@ -196,7 +200,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 **React UI:** No UI yet; API contract ready for React forms.
 
-**Testing:** Duplicate/unchanged updates, invalid JSON, unknown/empty PATCH, invalid UUID, ownership, timezones and generic 500; real MySQL for changed-row semantics; spec parity.
+**Testing:** Duplicate/unchanged updates, invalid JSON, unknown/empty PATCH, invalid UUID, ownership, timezones and generic 500; real PostgreSQL for matched-row/no-op semantics; spec parity.
 
 **Learn:** REST semantics, validation, constraints, API contracts..
 
@@ -208,13 +212,13 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 03: Finish API conventions and fix functional errors
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 03 — Finish API conventions and fix functional errors. Priority: Required.
 Dependencies: Complete or explicitly disposition Part 02; all earlier required prerequisites remain in effect. Read docs/features/02-safe-migrations.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/02-safe-migrations.md, and docs/database-schema.md, docs/dependency-map.md, docs/features/authentication.md, docs/features/openapi-swagger.md. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
 Backend / infrastructure scope: Keep existing message/data/meta and error.code/message envelopes; review every current route. Map duplicate email/phone to 409; distinguish no-op updates from missing resources; validate bcrypt password byte limit and input normalization; define UTC timestamps, price unit, request IDs, pagination conventions and 429 contract. Remove unused dynamic query parameters only after checking callers; update Swagger and tests; do not reimplement existing response helpers.
 React scope: No UI yet; API contract ready for React forms.
-Test scope: Duplicate/unchanged updates, invalid JSON, unknown/empty PATCH, invalid UUID, ownership, timezones and generic 500; real MySQL for changed-row semantics; spec parity.
+Test scope: Duplicate/unchanged updates, invalid JSON, unknown/empty PATCH, invalid UUID, ownership, timezones and generic 500; real PostgreSQL for matched-row/no-op semantics; spec parity.
 Learning goals: REST semantics, validation, constraints, API contracts..
 Acceptance criteria: Documented response contract matches actual routes and tested errors; no false 404/500 for valid no-op writes.
 Act as a senior engineer. Explain in simple friendly lines. Give only the first actionable step now, with exact file/command and why. After I confirm, continue one step at a time. Inspect actual code before giving replacements. Preserve security, data and compatibility; use isolated test data, forward migrations, and no secrets. Include API method, URL, request and expected response for tests when applicable. Do not assume success, implement unrelated features, commit, push or deploy without approval. When all acceptance criteria are met, tell me to use Prompt 2.
@@ -238,7 +242,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 **Priority:** Required.
 **Before starting:** Complete or explicitly disposition Part 03; all earlier required prerequisites remain in effect. Read docs/features/03-api-conventions.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 
-**Implementation (backend / infrastructure):** Add JWT helper and middleware unit tests, session/refresh repository tests and isolated MySQL integration tests. Test login transaction failure, expiry, rotation, reuse, logout, revoked sessions, wrong owners and inactive accounts. Use deterministic barriers for real lock contention, concurrent refresh/logout, rollback and recovery. Review strict replay policy and refresh/session owner invariant; fix any confirmed defects. Run Go race detector where supported; it is not a DB lock test.
+**Implementation (backend / infrastructure):** Add JWT helper and middleware unit tests, session/refresh repository tests and isolated PostgreSQL integration tests. Test login transaction failure, expiry, rotation, reuse, logout, revoked sessions, wrong owners and inactive accounts. Use deterministic barriers for real lock contention, concurrent refresh/logout, rollback and recovery. Review strict replay policy and refresh/session owner invariant; fix any confirmed defects. Run Go race detector where supported; it is not a DB lock test.
 
 **React UI:** No UI yet.
 
@@ -254,11 +258,11 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 04: Automated authentication and session tests
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 04 — Automated authentication and session tests. Priority: Required.
 Dependencies: Complete or explicitly disposition Part 03; all earlier required prerequisites remain in effect. Read docs/features/03-api-conventions.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/03-api-conventions.md, and docs/database-schema.md, docs/dependency-map.md, docs/features/authentication.md, docs/features/openapi-swagger.md. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
-Backend / infrastructure scope: Add JWT helper and middleware unit tests, session/refresh repository tests and isolated MySQL integration tests. Test login transaction failure, expiry, rotation, reuse, logout, revoked sessions, wrong owners and inactive accounts. Use deterministic barriers for real lock contention, concurrent refresh/logout, rollback and recovery. Review strict replay policy and refresh/session owner invariant; fix any confirmed defects. Run Go race detector where supported; it is not a DB lock test.
+Backend / infrastructure scope: Add JWT helper and middleware unit tests, session/refresh repository tests and isolated PostgreSQL integration tests. Test login transaction failure, expiry, rotation, reuse, logout, revoked sessions, wrong owners and inactive accounts. Use deterministic barriers for real lock contention, concurrent refresh/logout, rollback and recovery. Review strict replay policy and refresh/session owner invariant; fix any confirmed defects. Run Go race detector where supported; it is not a DB lock test.
 React scope: No UI yet.
 Test scope: JWT wrong algorithm/type/claims, expiration boundaries, rollback, parallel requests, session isolation, immediate invalidation for new requests, repeated logout. Keep historical manual results separate from new automated evidence.
 Learning goals: ACID, pessimistic locks, race conditions, transaction isolation, replay detection..
@@ -300,7 +304,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 05: Authentication rate limiting and abuse protection
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 05 — Authentication rate limiting and abuse protection. Priority: Required.
 Dependencies: Complete or explicitly disposition Part 04; all earlier required prerequisites remain in effect. Read docs/features/04-auth-tests.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/04-auth-tests.md, and docs/database-schema.md, docs/dependency-map.md, docs/features/authentication.md, docs/features/openapi-swagger.md. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -346,7 +350,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 06: React foundation and secure browser authentication
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 06 — React foundation and secure browser authentication. Priority: Required.
 Dependencies: Complete or explicitly disposition Part 05; all earlier required prerequisites remain in effect. Read docs/features/05-auth-rate-limiting.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/05-auth-rate-limiting.md, and docs/database-schema.md, docs/dependency-map.md, docs/features/authentication.md, docs/features/openapi-swagger.md. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -392,7 +396,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 07: Roles and resource authorization
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 07 — Roles and resource authorization. Priority: Required.
 Dependencies: Complete or explicitly disposition Part 06; all earlier required prerequisites remain in effect. Read docs/features/06-react-auth.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/06-react-auth.md, and docs/database-schema.md, docs/dependency-map.md, docs/features/authentication.md, docs/features/openapi-swagger.md. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -438,7 +442,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 08: Password change, reset and account verification
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 08 — Password change, reset and account verification. Priority: Required.
 Dependencies: Complete or explicitly disposition Part 07; all earlier required prerequisites remain in effect. Read docs/features/07-rbac.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/07-rbac.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -484,7 +488,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 09: Session controls and cleanup
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 09 — Session controls and cleanup. Priority: Required.
 Dependencies: Complete or explicitly disposition Part 08; all earlier required prerequisites remain in effect. Read docs/features/08-password-recovery.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/08-password-recovery.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -530,7 +534,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 10: Vendor registration and admin verification
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 10 — Vendor registration and admin verification. Priority: Required.
 Dependencies: Complete or explicitly disposition Part 09; all earlier required prerequisites remain in effect. Read docs/features/09-session-management.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/09-session-management.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -576,7 +580,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 11: Shop management and serviceability
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 11 — Shop management and serviceability. Priority: Required.
 Dependencies: Complete or explicitly disposition Part 10; all earlier required prerequisites remain in effect. Read docs/features/10-vendor-onboarding.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/10-vendor-onboarding.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -622,7 +626,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 12: Shop staff and delivery permissions
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 12 — Shop staff and delivery permissions. Priority: Required.
 Dependencies: Complete or explicitly disposition Part 11; all earlier required prerequisites remain in effect. Read docs/features/11-shop-management.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/11-shop-management.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -668,7 +672,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 13: Categories and product catalog
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 13 — Categories and product catalog. Priority: Required.
 Dependencies: Complete or explicitly disposition Part 12; all earlier required prerequisites remain in effect. Read docs/features/12-shop-staff.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/12-shop-staff.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -714,7 +718,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 14: Shop product listings and prices
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 14 — Shop product listings and prices. Priority: Required.
 Dependencies: Complete or explicitly disposition Part 13; all earlier required prerequisites remain in effect. Read docs/features/13-catalog.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/13-catalog.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -760,7 +764,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 15: Inventory and stock adjustments
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 15 — Inventory and stock adjustments. Priority: Required.
 Dependencies: Complete or explicitly disposition Part 14; all earlier required prerequisites remain in effect. Read docs/features/14-listings-pricing.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/14-listings-pricing.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -790,7 +794,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 **Priority:** Required for chosen image experience.
 **Before starting:** Complete or explicitly disposition Part 15; all earlier required prerequisites remain in effect. Read docs/features/15-inventory.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 
-**Implementation (backend / infrastructure):** Implement validated image metadata, size/type limits and authorized object storage uploads; use a local emulator or development storage adapter, not MySQL blobs; plan signed URLs, cleanup and public access policy.
+**Implementation (backend / infrastructure):** Implement validated image metadata, size/type limits and authorized object storage uploads; use a local emulator or development storage adapter, not database blobs; plan signed URLs, cleanup and public access policy.
 
 **React UI:** Upload/preview/remove images with progress and failures; accessible image fallback.
 
@@ -806,11 +810,11 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 16: Product and shop image uploads
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 16 — Product and shop image uploads. Priority: Required for chosen image experience.
 Dependencies: Complete or explicitly disposition Part 15; all earlier required prerequisites remain in effect. Read docs/features/15-inventory.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/15-inventory.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
-Backend / infrastructure scope: Implement validated image metadata, size/type limits and authorized object storage uploads; use a local emulator or development storage adapter, not MySQL blobs; plan signed URLs, cleanup and public access policy.
+Backend / infrastructure scope: Implement validated image metadata, size/type limits and authorized object storage uploads; use a local emulator or development storage adapter, not database blobs; plan signed URLs, cleanup and public access policy.
 React scope: Upload/preview/remove images with progress and failures; accessible image fallback.
 Test scope: Unauthorized uploads, oversized/invalid files, orphan cleanup, expired URLs.
 Learning goals: Object storage, signed URLs, CDN basics..
@@ -852,7 +856,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 17: Customer onboarding and addresses
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 17 — Customer onboarding and addresses. Priority: Required.
 Dependencies: Complete or explicitly disposition Part 16; all earlier required prerequisites remain in effect. Read docs/features/16-images.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/16-images.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -882,7 +886,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 **Priority:** Required.
 **Before starting:** Complete or explicitly disposition Part 17; all earlier required prerequisites remain in effect. Read docs/features/17-customer-profile.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 
-**Implementation (backend / infrastructure):** Implement serviceable shop discovery, shop product search, filter/sort and stable pagination. Start with MySQL indexes and query plans; use postal codes/radius as agreed. Exclude inactive/unapproved shops/listings and show current availability.
+**Implementation (backend / infrastructure):** Implement serviceable shop discovery, shop product search, filter/sort and stable pagination. Start with PostgreSQL indexes and query plans; use postal codes/radius as agreed. Exclude inactive/unapproved shops/listings and show current availability.
 
 **React UI:** Mobile-friendly browse, search, category filters, shop details and empty/loading states.
 
@@ -898,11 +902,11 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 18: Nearby shops, search and pagination
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 18 — Nearby shops, search and pagination. Priority: Required.
 Dependencies: Complete or explicitly disposition Part 17; all earlier required prerequisites remain in effect. Read docs/features/17-customer-profile.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/17-customer-profile.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
-Backend / infrastructure scope: Implement serviceable shop discovery, shop product search, filter/sort and stable pagination. Start with MySQL indexes and query plans; use postal codes/radius as agreed. Exclude inactive/unapproved shops/listings and show current availability.
+Backend / infrastructure scope: Implement serviceable shop discovery, shop product search, filter/sort and stable pagination. Start with PostgreSQL indexes and query plans; use postal codes/radius as agreed. Exclude inactive/unapproved shops/listings and show current availability.
 React scope: Mobile-friendly browse, search, category filters, shop details and empty/loading states.
 Test scope: Boundary locations, inactive data, deterministic page ordering, large lists and search inputs.
 Learning goals: Spatial queries, indexing, cursor/offset pagination..
@@ -944,7 +948,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 19: Shopping cart
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 19 — Shopping cart. Priority: Required.
 Dependencies: Complete or explicitly disposition Part 18; all earlier required prerequisites remain in effect. Read docs/features/18-discovery.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/18-discovery.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -990,7 +994,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 20: Checkout, order creation and stock reservation
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 20 — Checkout, order creation and stock reservation. Priority: Required.
 Dependencies: Complete or explicitly disposition Part 19; all earlier required prerequisites remain in effect. Read docs/features/19-cart.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/19-cart.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -1036,7 +1040,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 21: Order workflow, cancellation and history
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 21 — Order workflow, cancellation and history. Priority: Required.
 Dependencies: Complete or explicitly disposition Part 20; all earlier required prerequisites remain in effect. Read docs/features/20-orders.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/20-orders.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -1082,7 +1086,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 22: Delivery assignment and cash on delivery
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 22 — Delivery assignment and cash on delivery. Priority: Required.
 Dependencies: Complete or explicitly disposition Part 21; all earlier required prerequisites remain in effect. Read docs/features/21-order-lifecycle.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/21-order-lifecycle.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -1128,7 +1132,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 23: Reliable notifications and background jobs
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 23 — Reliable notifications and background jobs. Priority: Required for launch-critical messages.
 Dependencies: Complete or explicitly disposition Part 22; all earlier required prerequisites remain in effect. Read docs/features/22-delivery-cod.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/22-delivery-cod.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -1174,7 +1178,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 24: Customer support and basic administration
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 24 — Customer support and basic administration. Priority: Required.
 Dependencies: Complete or explicitly disposition Part 23; all earlier required prerequisites remain in effect. Read docs/features/23-notifications.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/23-notifications.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -1220,7 +1224,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 25: Online payments, webhooks and refunds
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 25 — Online payments, webhooks and refunds. Priority: Conditional: required if accepting online payment.
 Dependencies: Complete or explicitly disposition Part 24; all earlier required prerequisites remain in effect. Read docs/features/24-support.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/24-support.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -1266,7 +1270,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 26: Vendor earnings and settlement ledger
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 26 — Vendor earnings and settlement ledger. Priority: Conditional: if platform handles settlements.
 Dependencies: Complete or explicitly disposition Part 25; all earlier required prerequisites remain in effect. Read docs/features/25-online-payments.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/25-online-payments.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -1312,7 +1316,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 27: Wishlist, reviews and bulk product operations
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 27 — Wishlist, reviews and bulk product operations. Priority: Optional.
 Dependencies: Complete or explicitly disposition Part 26; all earlier required prerequisites remain in effect. Read docs/features/26-settlements.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/26-settlements.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -1358,7 +1362,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 28: Production runtime, Docker and security hardening
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 28 — Production runtime, Docker and security hardening. Priority: Required.
 Dependencies: Complete or explicitly disposition Part 27; all earlier required prerequisites remain in effect. Read docs/features/27-extras.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/27-extras.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -1404,7 +1408,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 29: Extend CI and release automation
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 29 — Extend CI and release automation. Priority: Required.
 Dependencies: Complete or explicitly disposition Part 28; all earlier required prerequisites remain in effect. Read docs/features/28-runtime.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/28-runtime.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -1450,7 +1454,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 30: Logging, metrics, tracing and alerts
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 30 — Logging, metrics, tracing and alerts. Priority: Required.
 Dependencies: Complete or explicitly disposition Part 29; all earlier required prerequisites remain in effect. Read docs/features/29-ci-cd.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/29-ci-cd.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -1496,7 +1500,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 31: Full-stack integration, load and security release tests
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 31 — Full-stack integration, load and security release tests. Priority: Required.
 Dependencies: Complete or explicitly disposition Part 30; all earlier required prerequisites remain in effect. Read docs/features/30-observability.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/30-observability.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -1542,7 +1546,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 32: GCP staging and production deployment
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 32 — GCP staging and production deployment. Priority: Required for GCP launch.
 Dependencies: Complete or explicitly disposition Part 31; all earlier required prerequisites remain in effect. Read docs/features/31-quality.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/31-quality.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -1588,7 +1592,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 33: Controlled beta launch and operations
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 33 — Controlled beta launch and operations. Priority: Required.
 Dependencies: Complete or explicitly disposition Part 32; all earlier required prerequisites remain in effect. Read docs/features/32-gcp.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/32-gcp.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -1634,7 +1638,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 34: Redis caching and distributed rate limiting
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 34 — Redis caching and distributed rate limiting. Priority: Optional scaling/learning.
 Dependencies: Complete or explicitly disposition Part 33; all earlier required prerequisites remain in effect. Read docs/features/33-launch.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/33-launch.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -1680,7 +1684,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 35: Kafka and reliable event-driven processing
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 35 — Kafka and reliable event-driven processing. Priority: Optional scaling/learning.
 Dependencies: Complete or explicitly disposition Part 34; all earlier required prerequisites remain in effect. Read docs/features/34-redis.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/34-redis.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -1726,7 +1730,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 36: Service extraction, gRPC and distributed resilience
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 36 — Service extraction, gRPC and distributed resilience. Priority: Optional scaling/learning.
 Dependencies: Complete or explicitly disposition Part 35; all earlier required prerequisites remain in effect. Read docs/features/35-kafka.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/35-kafka.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.
@@ -1772,7 +1776,7 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 
 ```text
 Conversation title: KiranaConnect — Part 37: Kubernetes, high availability and advanced scaling
-I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/MySQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
+I am building KiranaConnect, a hyperlocal grocery marketplace using Go/Gin/PostgreSQL, Docker, REST/OpenAPI and a planned or existing React/TypeScript frontend. We follow one sequential roadmap; do not assume prior chat memory. The repository and current documentation are the source of truth.
 Current task: Part 37 — Kubernetes, high availability and advanced scaling. Priority: Optional scaling/learning.
 Dependencies: Complete or explicitly disposition Part 36; all earlier required prerequisites remain in effect. Read docs/features/36-microservices.md if it exists; if skipped, read its disposition in PROJECT_STATE.md.
 I will provide docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/36-microservices.md, and docs/database-schema.md and docs/dependency-map.md as relevant; request earlier feature notes only when needed. Ask for the exact relevant source or Codex inspection only if necessary. Check current status first; do not repeat completed work.

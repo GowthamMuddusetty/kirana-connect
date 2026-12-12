@@ -8,7 +8,6 @@ import (
 	"github.com/GowthamMuddusetty/kirana-connect/internal/infra"
 	"github.com/GowthamMuddusetty/kirana-connect/internal/models"
 	grocerylist "github.com/GowthamMuddusetty/kirana-connect/internal/repo/grocery_list"
-	"github.com/GowthamMuddusetty/kirana-connect/pkg/utils"
 )
 
 type GroceryListService struct {
@@ -31,9 +30,7 @@ func (service *GroceryListService) CreateGroceryItem(
 	userID string,
 ) error {
 	return service.txManager.WithinTransaction(ctx, func(tx *sql.Tx) error {
-		_, err := service.GroceryRepo.Create(
-			groceryItem, utils.GROCERY, userID, tx,
-		)
+		_, err := service.GroceryRepo.Create(ctx, groceryItem, userID, tx)
 		return err
 	})
 }
@@ -42,9 +39,7 @@ func (service *GroceryListService) ListGroceryItems(
 	ctx context.Context,
 	userID string,
 ) ([]models.GroceryItem, error) {
-	return service.GroceryRepo.List(
-		ctx, userID, utils.GROCERY, nil,
-	)
+	return service.GroceryRepo.List(ctx, userID)
 }
 
 func (service *GroceryListService) GetGroceryItemByID(
@@ -52,9 +47,7 @@ func (service *GroceryListService) GetGroceryItemByID(
 	groceryID string,
 	userID string,
 ) (models.GroceryItem, error) {
-	return service.GroceryRepo.GetByID(
-		ctx, groceryID, userID, nil,
-	)
+	return service.GroceryRepo.GetByID(ctx, groceryID, userID)
 }
 
 func (service *GroceryListService) UpdateGroceryItem(
@@ -64,9 +57,7 @@ func (service *GroceryListService) UpdateGroceryItem(
 	req dto.UpdateGroceryRequest,
 ) error {
 	return service.txManager.WithinTransaction(ctx, func(tx *sql.Tx) error {
-		return service.GroceryRepo.Update(
-			groceryID, userID, req, tx,
-		)
+		return service.GroceryRepo.Update(ctx, groceryID, userID, req, tx)
 	})
 }
 
@@ -76,8 +67,6 @@ func (service *GroceryListService) RemoveGroceryItem(
 	userID string,
 ) error {
 	return service.txManager.WithinTransaction(ctx, func(tx *sql.Tx) error {
-		return service.GroceryRepo.RemoveGroceryItem(
-			groceryID, userID, tx,
-		)
+		return service.GroceryRepo.RemoveGroceryItem(ctx, groceryID, userID, tx)
 	})
 }

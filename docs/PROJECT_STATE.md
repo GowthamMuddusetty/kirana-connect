@@ -1,15 +1,13 @@
 # KiranaConnect — Project State
 
-Last updated: 2026-12-03
-Current milestone: Safe database migrations and reproducible local environments.
-Current feature: Part 02 — Safe migrations and reproducible local environments (next to start).
-Roadmap: ROADMAP.md, version 3.0.
-Previous verified base: `a7b58c4` (PR #17, OpenAPI/Swagger), after `git fetch origin`.
-Latest merge: PR #18, feature/01-baseline-verification into main, confirmed by GitHub screenshot on 2026-12-02. One commit merged; exact commit and merge hashes not supplied.
-Working branch: `main`; checkout and pull completed, developer-reported. Verify current HEAD with `git log -1 --oneline`.
-Part 01 status: closed for progression with documented limitations; functional verification passed in the existing development database. Isolated DB regression coverage deferred to Part 02. PR #18 shows four checks, but their individual outcomes were not supplied.
+Last updated: 2026-12-12
+Current milestone: Part 02 — Safe migrations and reproducible local environments (PostgreSQL transition).
+Roadmap: V3.0, with PostgreSQL scope corrections.
+Working branch: `feature/02-postgresql-migration`; changes not yet committed or merged at last verification.
+Part 01: merged via PR #18; exact hashes and individual CI outcomes not supplied. Previous verified base before PR #18: `a7b58c4` (PR #17).
+Part 02: implementation and core local verification passed; final review, outstanding acceptance dispositions, PR and CI pending.
 
-> This is a living document, not the full roadmap. Update it after each feature or merge. The actual repository, migration files and test results take priority over these notes. Evidence includes the dated audit, reviewed staged diff and developer-shared command/API results. Historical authentication checks remain developer-reported unless specifically retested.
+> Living document. Actual repository and test evidence take priority. See [Part 02 report](features/02-safe-migrations.md) for current evidence; historical tests below are not new PostgreSQL results.
 
 ## 1. Project purpose
 
@@ -23,10 +21,10 @@ The learning goal is to build a production-oriented full-stack application while
 |---|---|
 | Backend | Go, Gin, REST APIs, `database/sql`, layered handler/service/repository architecture |
 | Go module | `github.com/GowthamMuddusetty/kirana-connect` (latest reported build output) |
-| Database | MySQL 8, database `kirana` |
+| Database | PostgreSQL 17, database `kirana` |
 | Local environment | Windows, PowerShell, Docker Desktop; `D:\kirana-connect\backend\kirana-connect` |
 | Local API | `http://localhost:1711/api/v1` |
-| API testing | Swagger UI, cURL, Hoppscotch (historical), PowerShell and MySQL queries |
+| API testing | Swagger UI, cURL, Hoppscotch (historical), PowerShell and PostgreSQL queries |
 | Version control | Git and GitHub; feature branches and pull requests recommended |
 | Frontend | React + TypeScript + Vite planned; no completed UI reported |
 | Future infrastructure | Redis, Kafka, gRPC, Kubernetes and GCP; not yet confirmed implemented |
@@ -38,7 +36,7 @@ The learning goal is to build a production-oriented full-stack application while
 - [x] Registration and bcrypt password hashing.
 - [x] Login with active-user validation.
 - [x] Short-lived JWT access tokens, with signature, algorithm, expiry and token-type validation.
-- [x] Random opaque refresh tokens; only SHA-256 hashes stored in MySQL.
+- [x] Random opaque refresh tokens; only SHA-256 hashes stored in PostgreSQL.
 - [x] Unique session per successful login; multiple independent sessions per user.
 - [x] Refresh token rotation with old-token revocation and conditional SQL updates.
 - [x] Refresh token reuse detection; revoke the associated session and remaining refresh tokens when a rotated token is reused.
@@ -49,7 +47,7 @@ The learning goal is to build a production-oriented full-stack application while
 - [x] Absolute session expiration (30 days by default).
 - [x] Refresh token expiry capped at the session expiry during login and rotation.
 - [x] Access JWT contains `session_id`; middleware checks session ownership, expiry and revocation, plus user status.
-- [x] Existing access tokens rejected on subsequent protected requests after logout, compromise or session expiry.
+- [x] Session checks reject revoked/expired sessions; PostgreSQL compromise rejection verified, logout-specific rejection inconclusive.
 - [x] Login transaction error handling: return 500 without tokens when the transaction fails (code fix reported; dedicated failure regression test still to verify).
 
 ### Other existing backend work
@@ -98,7 +96,7 @@ Important trade-offs:
 
 ## 5. Database baseline
 
-Database: `kirana`. UUIDs are stored as `BINARY(16)`; refresh token hashes as `BINARY(32)`.
+Database: `kirana` (PostgreSQL 17). Native UUIDs, 32-byte BYTEA refresh hashes, TIMESTAMPTZ timestamps.
 
 | Table | Purpose / status |
 |---|---|
@@ -111,7 +109,7 @@ Database: `kirana`. UUIDs are stored as `BINARY(16)`; refresh token hashes as `B
 | `refresh_tokens` | Hashed refresh tokens, session/user IDs, expiry and revocation information |
 | `schema_migrations` | Applied migration tracking |
 
-Latest reported migration filenames include `006_create_sessions_table.up.sql` and `007_create_refresh_tokens_table.up.sql`. The sessions migration was modified to add `expires_at TIMESTAMP NOT NULL`; the disposable development database was reset and the column verified. The audit inspected all eight tables and recorded versions `001`–`007` in the development DB. Historical version reuse (`001`–`004`) means those numbers alone do not prove safe upgrades. Reconcile histories in Part 02 before schema changes. Use forward migrations for existing deployed databases; never reset production data.
+Final local PostgreSQL has eight tables and migrations 001–008 with SHA-256 checksums. Mandatory timestamps, lowercase email, grocery checks, session/token expiry checks, composite ownership FK and four triggers are implemented and verified. Migration runner uses transactional SQL/history and advisory locking. Historical MySQL version reuse is not reconciled by this fresh-only transition. Preserve any valuable old DB; plan a separate backed-up migration if needed. See [schema](database-schema.md) and [Part 02 report](features/02-safe-migrations.md).
 
 ## 6. Current API inventory
 
@@ -127,7 +125,7 @@ Latest reported migration filenames include `006_create_sessions_table.up.sql` a
 | GET, POST | `/api/v1/groceries` | List or add personal grocery items |
 | GET, PATCH, DELETE | `/api/v1/groceries/:id` | Read, update or delete own grocery item |
 
-Auth routes accept JSON. Protected routes use `Authorization: Bearer <access_token>`. Refresh and logout accept `refresh_token`. The latest supplied OpenAPI specification documents login and refresh tokens in `data`. Success responses use `message`, optional `data`, and list metadata `meta.total_count`; errors use `error.code` and `error.message`. The earlier `_msg`, `_status`, `_data`, `_totalcount` format is historical and must not be assumed current. Current handler/router contract was reviewed in the audit; selected runtime responses were verified in Part 01.
+Auth routes accept JSON. Protected routes use `Authorization: Bearer <access_token>`. Refresh and logout accept `refresh_token`. The latest supplied OpenAPI specification documents login and refresh tokens in `data`. Success responses use `message`, optional `data`, and list metadata `meta.total_count`; errors use `error.code` and `error.message`. The earlier `_msg`, `_status`, `_data`, `_totalcount` format is historical and must not be assumed current. Current routes and core runtime responses were verified in Part 02. Duplicate email/phone mapping now returns 409; spec response definitions still need review.
 
 The latest specification documents 11 operations and does not include `DELETE /api/v1/users/me`. The audited application router registers neither user-delete nor user-list. The older user-list handler/test route is not an active API.
 
@@ -163,17 +161,19 @@ Paths are based on earlier code; verify them against the current repository.
 | Key | Development value / purpose |
 |---|---|
 | `APP_PORT` | `1711` |
-| `DB_HOST` | `mysql` in Docker Compose |
-| `DB_PORT` | `3306` |
+| `DB_HOST` | `postgres` in Docker Compose; `localhost` on host |
+| `DB_PORT` | `5432` |
 | `DB_NAME` | `kirana` |
 | `DB_USER`, `DB_PASSWORD` | Application DB credentials; use private environment values |
-| `MYSQL_ROOT_PASSWORD` | MySQL administrator credential; do not inject into app container |
+| `DB_SSL_MODE` | `disable` for local only |
+| `MIGRATIONS_DIR` | `internal/migrations` |
+| `SWAGGER_ENABLED` | `true` in local example |
 | `JWT_SECRET` | Secure random secret, never commit |
 | `JWT_ACCESS_EXPIRY` | `15m` |
 | `JWT_REFRESH_EXPIRY` | `168h` |
 | `SESSION_ABSOLUTE_EXPIRY` | `720h` |
 
-Use `.env` locally and placeholders in `.env.example`. Verify `.gitignore`, `.dockerignore`, credential rotation and container environment isolation. No real credentials or tokens belong in documentation.
+Use `.env.local` on host and `.env.docker` with Compose; placeholders in `.env.example`. Ignore rules verified; historical DB/JWT credential rotation developer-reported. Production secret management remains pending. No real credentials or tokens belong in documentation.
 
 ## 9. Test evidence
 
@@ -222,14 +222,16 @@ Part 01 verification (2026-12-02):
 
 Rerun relevant tests after code changes. See [baseline report](features/01-baseline.md) for limits.
 
+Part 02 verification (2026-12-12): fresh PostgreSQL and Docker startup, restart, graceful HTTP shutdown, migration recovery, all planned direct SQL constraint/trigger tests, core REST CRUD and token rotation/reuse checks passed. Build, uncached tests (13 packages), vet passed. Duplicate-phone HTTP test skipped; logout-specific immediate invalidation inconclusive and refresh-after-logout not reported. See [Part 02 report](features/02-safe-migrations.md) for details and remaining checks.
+
 ## 10. Pending work and known risks
 
 | Roadmap ID | Work | Status |
 |---|---|---|
 | Part 01 | Baseline verification | Merged via PR #18; closed for progression with isolated DB coverage deferred to Part 02; exact hashes, individual CI outcomes and final staged-review evidence outstanding |
-| Part 02 | Safe migrations and reproducible local environments | Next: version reuse, fresh/upgrade DB tests, readiness, env template, Docker ignore, secret history |
-| Part 03 | API conventions and functional errors | Pending: duplicate conflicts, no-op writes, bcrypt byte limit, UTC, price units, pagination, request IDs |
-| Part 04 | Automated auth/session regression tests | Pending: JWT/middleware, real DB rollback, deterministic lock contention, ownership and concurrency |
+| Part 02 | Safe migrations and reproducible local environments | PostgreSQL implementation and core local checks passed; PR and remaining acceptance dispositions pending |
+| Part 03 | API conventions and functional errors | Next: verify conflict/no-op contracts (mapping implemented), bcrypt byte limit, UTC, price units, pagination, request IDs |
+| Part 04 | Automated auth/session regression tests | Pending: JWT/middleware, real auth DB rollback, deterministic lock contention, ownership and concurrency; repository tests now present |
 | Part 05 | Auth rate limiting | Pending |
 | Part 06 | React foundation and browser auth | Pending; no frontend implemented |
 | Parts 07–09 | Roles, recovery, verification, session management | Pending |
@@ -240,19 +242,15 @@ Additional review items: separate credential lookup failures from infrastructure
 
 ## 11. Architecture decisions
 
-Current implementation uses a modular-monolith direction, one MySQL database, per-login sessions, hashed refresh tokens, session locks and transactional authentication writes. Save the reasons and trade-offs in `docs/decisions/`.
+Current implementation uses a modular-monolith direction, one PostgreSQL database, per-login sessions, hashed refresh tokens, session locks and transactional authentication writes. Save the reasons and trade-offs in `docs/decisions/`.
 
 Recommended (not finalized) business and architecture choices: single responsive React application with role-specific layouts; one shop per cart initially; cash on delivery first; vendor verification; introduce Redis, Kafka and microservices only after working business flows or a justified learning exercise.
 
 ## 12. Next development step
 
-**Current action:** Save the post-merge documentation updates, review them and confirm current HEAD and PR #18 check outcomes. Preserve these updates in a reviewed documentation commit/PR (or include them in the next feature PR).
+Current action: review final staged diff, verify OpenAPI conflict/not-found responses and README setup, confirm no secrets, resolve or explicitly defer outstanding acceptance items, then commit/push/raise PR with developer approval. CI/merge not confirmed. After merge update this file with real hashes and check outcomes.
 
-**Next feature: Part 02 — Safe migrations and reproducible local environments.** Follow the V3.0 roadmap. Investigate historical migration version reuse without deleting valuable data; prepare reproducible isolated environments and address secret handling. Repeat the six grocery regression scenarios on a fresh application image against the isolated test database. The developer requested progression after the confirmed merge; this is a documented deferral, not a claim that isolated tests passed.
-
-### Prompt for the next chat
-
-Use Part 02 Prompt 1 from ROADMAP.md. Provide ROADMAP.md, PROJECT_STATE.md, features/01-baseline.md, database-schema.md, dependency-map.md, features/authentication.md and features/openapi-swagger.md. Include PROJECT_AUDIT.md for migration history evidence and relevant source/inspection when requested. Never attach .env or live tokens.
+Next feature: Part 03 — Finish API conventions and fix functional errors. Use its Prompt 1 in ROADMAP.md and attach ROADMAP.md, PROJECT_STATE.md, features/02-safe-migrations.md, database-schema.md, dependency-map.md, features/authentication.md and features/openapi-swagger.md. Never attach `.env*` credential files or live tokens.
 
 ## 13. How to maintain this file
 

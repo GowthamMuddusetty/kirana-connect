@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"database/sql"
+	"fmt"
 
 	"github.com/GowthamMuddusetty/kirana-connect/internal/models"
 )
@@ -21,7 +22,7 @@ func (r *SessionRepository) Create(
 	session models.Session,
 ) error {
 	query := `INSERT INTO sessions (id, user_id, expires_at)
-              VALUES (UUID_TO_BIN(?), UUID_TO_BIN(?), ?)`
+		VALUES ($1, $2, $3)`
 
 	_, err := tx.ExecContext(
 		ctx,
@@ -31,7 +32,11 @@ func (r *SessionRepository) Create(
 		session.ExpiresAt,
 	)
 
-	return err
+	if err != nil {
+		return fmt.Errorf("failed to create session: %w", err)
+	}
+
+	return nil
 }
 
 func (r *SessionRepository) GetByIDForUpdate(
@@ -39,11 +44,11 @@ func (r *SessionRepository) GetByIDForUpdate(
 	tx *sql.Tx,
 	sessionID string,
 ) (models.Session, error) {
-	query := `SELECT BIN_TO_UUID(id), BIN_TO_UUID(user_id),
-                revoked_at, revocation_reason, created_at, expires_at
-              FROM sessions
-              WHERE id = UUID_TO_BIN(?)
-              FOR UPDATE`
+	query := `SELECT id, user_id, revoked_at,
+		revocation_reason, created_at, expires_at
+		FROM sessions
+		WHERE id = $1
+		FOR UPDATE`
 
 	var session models.Session
 
@@ -57,7 +62,7 @@ func (r *SessionRepository) GetByIDForUpdate(
 	)
 
 	if err != nil {
-		return models.Session{}, err
+		return models.Session{}, fmt.Errorf("failed to lock session: %w", err)
 	}
 
 	return session, nil
@@ -70,39 +75,42 @@ func (r *SessionRepository) Revoke(
 	reason string,
 ) error {
 	query := `UPDATE sessions
-              SET revoked_at = CURRENT_TIMESTAMP,
-			  	revocation_reason = ?
-              WHERE id = UUID_TO_BIN(?)
-              AND revoked_at IS NULL`
+		SET revoked_at = CURRENT_TIMESTAMP,
+			revocation_reason = $1
+		WHERE id = $2
+		AND revoked_at IS NULL`
 
 	_, err := tx.ExecContext(ctx, query, reason, sessionID)
+	if err != nil {
+		return fmt.Errorf("failed to revoke session: %w", err)
+	}
 
-	return err
+	return nil
 }
 
 func (r *SessionRepository) GetByID(
 	ctx context.Context,
 	sessionID string,
 ) (models.Session, error) {
-	query := `SELECT BIN_TO_UUID(id),
-                     BIN_TO_UUID(user_id),
-                     revocation_reason,
-                     revoked_at,
-                     created_at,
-                     expires_at
-              FROM sessions
-              WHERE id = UUID_TO_BIN(?)`
+	query := `SELECT id, user_id, revoked_at,
+		revocation_reason, created_at, expires_at
+		FROM sessions
+		WHERE id = $1`
 
 	var session models.Session
 
 	err := r.db.QueryRowContext(ctx, query, sessionID).Scan(
 		&session.ID,
 		&session.UserID,
-		&session.RevocationReason,
 		&session.RevokedAt,
+		&session.RevocationReason,
 		&session.CreatedAt,
 		&session.ExpiresAt,
 	)
 
-	return session, err
+	if err != nil {
+		return models.Session{}, fmt.Errorf("failed to fetch session: %w", err)
+	}
+
+	return session, nil
 }
