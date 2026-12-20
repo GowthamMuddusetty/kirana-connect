@@ -1,21 +1,15 @@
 # KiranaConnect — Project State
 
 Last updated: 2026-12-20
-Current milestone: Part 04 — Automated authentication and session tests.
+Current milestone: Part 04 — Automated authentication and session tests (verified locally; PR/CI/merge pending).
 Roadmap: V3.0, with PostgreSQL scope corrections.
-Working branch: `main` at Part 03 merge commit `61a1682`; local origin/main matched when checked. Part 03 started from main HEAD `e9f320b`.
+Working branch: `feature/04-auth-tests` (branched from `main` at `85bd460`).
 Part 01: Completed and merged via PR #18.
-Part 02: Completed for progression with documented limitations.
-Part 03: Completed and merged via PR #21.
-Part 03 feature commit: `6211a00`.
-Part 03 merge commit: `61a1682`.
-Part 03 CI checks: All 6 passed (developer-reported).
-Part 02 pull request: #20 (Merged).
-Part 02 feature commit: `5b23efb`.
-Part 02 merge commit: `1118b06`.
-Part 02 CI checks: All 6 passed.
+Part 02: Completed for progression with documented limitations (PR #20, feature `5b23efb`, merge `1118b06`, 6 CI checks passed).
+Part 03: Completed and merged via PR #21 (feature `6211a00`, merge `61a1682`, all 6 CI checks passed as developer-reported).
+Part 04: Implemented and verified locally on `feature/04-auth-tests`; PR/CI/merge pending.
 
-> Living document. Actual repository and test evidence take priority. See [Part 02 report](features/02-safe-migrations.md) and [Part 03 report](features/03-api-conventions.md) for current evidence; historical tests below are not new PostgreSQL results.
+> Living document. Actual repository and test evidence take priority. See [Part 02 report](features/02-safe-migrations.md), [Part 03 report](features/03-api-conventions.md), and [Part 04 report](features/04-auth-tests.md) for current evidence; historical manual tests below are kept separate from automated evidence.
 
 ## 1. Project purpose
 
@@ -28,14 +22,14 @@ The learning goal is to build a production-oriented full-stack application while
 | Area | Current state |
 |---|---|
 | Backend | Go, Gin, REST APIs, `database/sql`, layered handler/service/repository architecture |
-| Go module | `github.com/GowthamMuddusetty/kirana-connect` (latest reported build output) |
-| Database | PostgreSQL 17, database `kirana` |
-| Local environment | Windows, PowerShell, Docker Desktop; `D:\kirana-connect\backend\kirana-connect` |
+| Go module | `github.com/GowthamMuddusetty/kirana-connect` |
+| Database | PostgreSQL 17, database `kirana` (isolated test container `kirana-test-postgres` on port `5433`) |
+| Local environment | Windows, PowerShell, Docker Desktop; `D:\kirana-connect\backend\kirana-connect`; `CGO_ENABLED=0` |
 | Local API | `http://localhost:1711/api/v1` |
 | API testing | Swagger UI, cURL, Hoppscotch (historical), PowerShell and PostgreSQL queries |
-| Version control | Git and GitHub; feature branches and pull requests recommended |
+| Version control | Git and GitHub; feature branches and pull requests |
 | Frontend | React + TypeScript + Vite planned; no completed UI reported |
-| Future infrastructure | Redis, Kafka, gRPC, Kubernetes and GCP; not yet confirmed implemented |
+| Future infrastructure | Redis, Kafka, gRPC, Kubernetes and GCP; not yet implemented |
 
 ## 3. Completed implementation
 
@@ -55,40 +49,34 @@ The learning goal is to build a production-oriented full-stack application while
 - [x] Absolute session expiration (30 days by default).
 - [x] Refresh token expiry capped at the session expiry during login and rotation.
 - [x] Access JWT contains `session_id`; middleware checks session ownership, expiry and revocation, plus user status.
-- [x] Session checks reject revoked/expired sessions; PostgreSQL compromise rejection verified, logout-specific rejection inconclusive.
-- [x] Login transaction error handling: return 500 without tokens when the transaction fails (handler-level generic 500 regression passed in Part 03; real transaction failure coverage remains Part 04).
+- [x] Session checks reject revoked/expired/wrong-owner sessions and inactive users (automated unit + real PostgreSQL integration verified in Part 04).
+- [x] Login transaction error handling: return error without tokens when session/refresh/commit fails (automated unit verified in Part 04).
 
 ### Other existing backend work
 
 - [x] REST API versioning with `/api/v1`.
 - [x] Dependency injection and a service-level transaction manager for authentication.
 - [x] User profile and personal grocery list routes exist.
-- [x] Grocery list `GetAll()` uses explicit columns; list returned the expected item in real MySQL testing.
-- [x] `GetByID()` explicit columns, string UUID conversion, scan order and owner filter reviewed; real MySQL lookup, missing and cross-user cases passed.
+- [x] Grocery list `GetAll()` and `GetByID()` use explicit columns, native UUIDs and owner filters.
 - [x] Initial customer, vendor and shop tables exist. Their marketplace workflows are not implemented in the audited code.
 
-### API documentation and foundation (2026-12-02)
+### API documentation and foundation (Parts 01–03)
 
-- [x] F0.2 OpenAPI 3.0.3 and Swagger UI implemented, as confirmed by the developer.
-- [x] Specification covers 11 operations across Authentication, Users and Groceries.
-- [x] Swagger UI integration and test files visible in the repository Explorer.
-- [x] OpenAPI 3.0.3 validator passed in audit; uncached route parity tests and live Swagger UI/YAML verified.
+- [x] F0.2 OpenAPI 3.0.3 and Swagger UI covering 11 operations across Authentication, Users and Groceries.
+- [x] Part 01 baseline merged via PR #18.
+- [x] Part 02 PostgreSQL 17 migration & safe runner merged via PR #20.
+- [x] Part 03 API conventions (72-byte password bound, normalization, strict JSON, Request IDs, paise/UTC, duplicate 409, unchanged PATCH 200) merged via PR #21.
 - [ ] Hoppscotch import and complete runtime contract tests remain pending.
-- [x] Main and origin/main confirmed at `a7b58c4` after fetch.
-- [x] Part 01 documentation/code merged in PR #18; checkout and pull reported.
-- [ ] Record exact Part 01 commit/merge hashes and verify individual PR #18 CI outcomes. Final post-package staged review evidence was not supplied.
-- See [Part 01 baseline report](features/01-baseline.md).
-- See [OpenAPI and Swagger feature report](features/openapi-swagger.md).
 
-### Part 03 API conventions (completed and merged)
+### Part 04 automated authentication and session tests (verified locally; PR pending)
 
-- [x] Byte-aware 72-byte password bound, trim/lowercase normalization, strict JSON decoding and PATCH/UUID regression tests.
-- [x] Server-generated Request IDs, scoped error logs and CORS exposure.
-- [x] Integer INR paise; UTC grocery API timestamps and IST local SQL display.
-- [x] Duplicate email/phone 409; unchanged profile PATCH verified on real PostgreSQL; matched-row repository tests pass.
-- [x] OpenAPI request/response conventions, all 11 route matches and response header tests.
-- [x] Future page/page_size and HTTP 429 conventions defined, not implemented.
-- [x] Isolated PostgreSQL acceptance: all 15 checks passed, including unchanged grocery updates, cross-user ownership, strict JSON and zero price. Merged via PR #21; all six CI checks passed (developer-reported).
+- [x] `pkg/jwt/jwt_test.go`: JWT algorithm/type/expiry/iat/claims/secret and refresh token randomness/SHA-256 tests.
+- [x] `internal/middleware/auth_test.go`: AuthMiddleware success and 15 failure cases (header, JWT, claims, session state/owner, inactive/missing user, DB errors).
+- [x] `internal/service/user/service_test.go`: Added login inactive/tx-failure, refresh rotation/cap/expiry/logout/reuse/owner/rollback, and logout idempotency unit tests.
+- [x] `internal/service/user/auth_integration_test.go` (`//go:build integration`): Isolated PostgreSQL 17 suite passing all 8 tests, including deterministic `pg_stat_activity` `FOR UPDATE` lock wait, rollback/recovery, composite FK (`23503`), session isolation, immediate invalidation, and concurrent refresh/logout.
+- [ ] Go `-race` detector run pending (Windows host has `CGO_ENABLED=0`).
+- [ ] PR, CI checks, and merge for `feature/04-auth-tests` pending.
+- See [Part 04 report](features/04-auth-tests.md).
 
 ## 4. Authentication rules to preserve
 
@@ -99,82 +87,45 @@ The learning goal is to build a production-oriented full-stack application while
 | Absolute session lifetime | 30 days by default; never extended by rotation |
 | Token reuse | Rotated token reused: reject and revoke its session as `compromised` if not already revoked |
 | Concurrent refresh | At most one successful rotation of the same token; another request may trigger reuse detection |
-| Logout | Revoke only the associated session and its remaining refresh tokens; repeated/unknown-token logout is designed to return success |
+| Logout | Revoke only the associated session and its remaining refresh tokens; repeated/unknown-token logout returns success |
 | Revocation reasons | Refresh token: `rotation`, `logout`, `compromised`; session: `logout`, `compromised`, `admin` |
 | Expiration | Normal expiry is not itself evidence of compromise |
 | Protected API | Reject a revoked, expired, missing or wrong-owner session even when JWT is otherwise valid |
 
-Important trade-offs:
+Important trade-offs and risks:
 
-- A legitimate duplicate refresh request can look like token theft. The React client must coordinate refresh requests within and across tabs.
-- Login creates a new session each time; device deduplication is not implemented.
-- The current logout design permits old rotated or expired refresh tokens to revoke their associated session; review this policy before public release.
+- A legitimate duplicate refresh request can look like token theft. The React client must coordinate refresh requests within and across tabs (Part 06).
+- `GenerateAccessToken` does not reject non-positive `JWTAccessExpiry` durations (`<= 0`).
+- `Logout` and `revokeSessionOnReuse` rely on the DB composite FK `(session_id, user_id)` rather than also checking `session.UserID == token.UserID` in Go.
+- Current logout design permits old rotated or expired refresh tokens to revoke their associated session; review before public release (Part 09).
 - Immediate invalidation applies to new authorization checks after revocation commits. Already-authorized in-flight requests may still finish.
-- Session middleware currently relies on database reads. Do not introduce caching that silently weakens revocation guarantees.
 
 ## 5. Database baseline
 
-Database: `kirana` (PostgreSQL 17). Native UUIDs, 32-byte BYTEA refresh hashes, TIMESTAMPTZ timestamps.
-
-| Table | Purpose / status |
-|---|---|
-| `users` | Account identity, credentials, active/inactive status |
-| `customers` | Customer profile foundation |
-| `vendors` | Vendor profile foundation |
-| `shops` | Shop foundation |
-| `grocery_list` | Existing personal grocery list; not the marketplace catalog |
-| `sessions` | User login session, absolute `expires_at`, revocation information |
-| `refresh_tokens` | Hashed refresh tokens, session/user IDs, expiry and revocation information |
-| `schema_migrations` | Applied migration tracking |
-
-Final local PostgreSQL has eight tables and migrations 001–008 with SHA-256 checksums. Mandatory timestamps, lowercase email, grocery checks, session/token expiry checks, composite ownership FK and four triggers are implemented and verified. Migration runner uses transactional SQL/history and advisory locking. Historical MySQL version reuse is not reconciled by this fresh-only transition. Preserve any valuable old DB; plan a separate backed-up migration if needed. See [schema](database-schema.md) and [Part 02 report](features/02-safe-migrations.md).
+Database: `kirana` (PostgreSQL 17). Native UUIDs, 32-byte BYTEA refresh hashes, TIMESTAMPTZ timestamps. Migrations `001`–`008` unchanged in Part 04. See [schema](database-schema.md) and [Part 02 report](features/02-safe-migrations.md).
 
 ## 6. Current API inventory
 
-| Method | Route | Purpose |
-|---|---|---|
-| POST | `/api/v1/auth/register` | Register a user |
-| POST | `/api/v1/auth/login` | Return access and refresh tokens |
-| POST | `/api/v1/auth/refresh` | Rotate tokens |
-| POST | `/api/v1/auth/logout` | Revoke associated session |
-| GET | `/api/v1/users/me` | Own profile |
-| PATCH | `/api/v1/users/me` | Update own profile |
+11 operations under `/api/v1`:
+- `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout` (public)
+- `GET /users/me`, `PATCH /users/me` (Bearer)
+- `GET /groceries`, `POST /groceries`, `GET /groceries/:id`, `PATCH /groceries/:id`, `DELETE /groceries/:id` (Bearer)
 
-| GET, POST | `/api/v1/groceries` | List or add personal grocery items |
-| GET, PATCH, DELETE | `/api/v1/groceries/:id` | Read, update or delete own grocery item |
+No API contract changes in Part 04. See [Part 03 report](features/03-api-conventions.md).
 
-Auth routes accept JSON. Protected routes use `Authorization: Bearer <access_token>`. Refresh and logout accept `refresh_token`. The latest supplied OpenAPI specification documents login and refresh tokens in `data`. Success responses use `message`, optional `data`, and list metadata `meta.total_count`; errors use `error.code` and `error.message`. The earlier `_msg`, `_status`, `_data`, `_totalcount` format is historical and must not be assumed current. Current routes and core runtime responses were verified in Part 02. Duplicate email/phone mapping returns 409 CONFLICT and is documented/tested. Part 03 adds normalization, strict JSON, canonical UUIDs, server-generated X-Request-ID response headers, integer INR paise and UTC grocery timestamps. Pagination and 429 are future contracts, not live features. See [Part 03 report](features/03-api-conventions.md).
-
-The latest specification documents 11 operations and does not include `DELETE /api/v1/users/me`. The audited application router registers neither user-delete nor user-list. The older user-list handler/test route is not an active API.
-
-## 7. Important source files
+## 7. Important source and test files
 
 | File / directory | Responsibility |
 |---|---|
 | `api/swagger.yaml` | OpenAPI 3.0.3 API contract |
-| `api/swagger.go` | Swagger-related Go integration |
-| `internal/swaggerui/swagger.go` | Swagger UI implementation file |
-| `internal/swaggerui/swagger_test.go` | Swagger UI tests; uncached suite passed |
-| `internal/response/` | Centralized response envelopes |
-| `cmd/server/main.go` | Startup and dependency injection |
-| `internal/handler/routes.go` | Public and protected routes |
-| `internal/handler/user_handler.go` | Authentication HTTP handlers |
-| `internal/service/user/service.go` | Authentication business logic and transactions |
-| `internal/middleware/auth.go` | JWT, session and user validation; request-correlated logs |
-| `internal/middleware/request_id.go`, `pkg/logger/request.go` | Server-generated request IDs and scoped Zap logging |
-| `internal/handler/request_validation.go`, `internal/dto/normalization.go` | Decode, normalize and validate JSON requests |
-| `internal/repo/session/` | Session creation, lookup, locking and revocation |
-| `internal/repo/refresh_token/` | Refresh token hash storage, lookup, rotation and revocation |
-| `internal/repo/user/` | User persistence |
-| `internal/repo/grocery_list/` | Personal grocery list persistence |
+| `internal/handler/routes.go`, `user_handler.go`, `grocery_handler.go` | Routes and HTTP handlers |
+| `internal/service/user/service.go`, `service_test.go` | Auth business logic and unit tests |
+| `internal/service/user/auth_integration_test.go` | Real PostgreSQL integration tests (`//go:build integration`) |
+| `internal/middleware/auth.go`, `auth_test.go` | JWT/session/user middleware and unit tests |
+| `internal/middleware/request_id.go`, `request_id_test.go` | Server-generated request IDs and tests |
+| `internal/repo/session/`, `internal/repo/refresh_token/`, `internal/repo/user/`, `internal/repo/grocery_list/` | Persistence and mock repository tests |
 | `internal/infra/transaction_manager.go` | Transaction begin, commit and rollback |
-| `internal/models/`, `internal/dto/` | Models and API request/response types |
-| `internal/migrations/` | SQL migrations |
-| `pkg/jwt/` | Access token generation/validation and refresh token utilities |
-| `internal/config/config.go` | Environment configuration |
-| `docker-compose.yaml`, `Dockerfile` | Local container setup |
-
-Paths are based on earlier code; verify them against the current repository.
+| `pkg/jwt/jwt.go`, `refresh_token.go`, `jwt_test.go` | JWT/refresh helpers and unit tests |
 
 ## 8. Configuration reference (no secrets)
 
@@ -182,100 +133,58 @@ Paths are based on earlier code; verify them against the current repository.
 |---|---|
 | `APP_PORT` | `1711` |
 | `DB_HOST` | `postgres` in Docker Compose; `localhost` on host |
-| `DB_PORT` | `5432` |
-| `DB_NAME` | `kirana` |
-| `DB_USER`, `DB_PASSWORD` | Application DB credentials; use private environment values |
+| `DB_PORT` | `5432` (dev), `5433` (isolated `kirana-test-postgres`) |
+| `DB_NAME` | `kirana` (dev), `kirana_test` (test) |
 | `DB_SSL_MODE` | `disable` for local only |
 | `MIGRATIONS_DIR` | `internal/migrations` |
 | `SWAGGER_ENABLED` | `true` in local example |
-| `JWT_SECRET` | Secure random secret, never commit |
 | `JWT_ACCESS_EXPIRY` | `15m` |
 | `JWT_REFRESH_EXPIRY` | `168h` |
 | `SESSION_ABSOLUTE_EXPIRY` | `720h` |
-
-Use `.env.local` on host and `.env.docker` with Compose; placeholders in `.env.example`. Ignore rules verified; historical DB/JWT credential rotation developer-reported. Production secret management remains pending. No real credentials or tokens belong in documentation.
+| `TEST_DB_DSN` | Ephemeral env var for `go test -tags=integration` only; never commit |
 
 ## 9. Test evidence
 
-Manual tests reported successful during development:
+### Automated evidence (Part 04, 2026-12-20)
 
-| Test | Observed / reported result |
-|---|---|
-| Register and login | 201 and 200; session and token hash created |
-| Normal refresh | 200; old token revoked as `rotation`; same session |
-| Reuse detection | 401; session and remaining token revoked as `compromised` |
-| Refresh after compromise | 401 |
-| Multiple session isolation | Logout in one session; other session successfully refreshed |
-| Concurrent refresh via PowerShell | One 200, one 401; session compromised; actual lock waiting not directly measured |
-| Logout and repeated logout | 200 on both; records revoked as `logout`; exact timestamp comparison not recorded |
-| Refresh after logout | Rejection reported during isolation testing |
-| Expired refresh token | 401; no new token; no compromise marker |
-| Unknown refresh token | 401; database unchanged not independently checked |
-| Refresh transaction failure | Temporary insert trigger caused 500; old token remained valid; retry succeeded after trigger removed |
-| Absolute session creation | 30-day session and 7-day refresh token |
-| Rotation with absolute expiry | Session expiry unchanged |
-| Refresh expiry cap | New token expiry matched shortened session expiry |
-| Expired session with otherwise valid refresh token | 401; no new token |
-| Protected API with active session | 200; profile returned |
-| Access token after logout | 401, invalid or expired session |
-| Both access tokens after reuse detection | Both 401, reported |
-| Access token after absolute session expiry | 401, reported |
+- `go test -count=1 -v ./pkg/jwt` — passed.
+- `go test -count=1 -v ./internal/middleware` — passed (auth + request ID tests).
+- `go test -count=1 -v ./internal/service/user` — passed (27 tests/subtests).
+- `go test -tags=integration -count=1 -v ./internal/service/user -run TestIntegration` — passed all 8 real PostgreSQL 17 integration tests against isolated `kirana-test-postgres` (`5433`).
+- `go build ./...`, `go test -count=1 ./...` (16 tested packages), `go vet ./...` — passed.
+- `go test -race` — skipped locally (`CGO_ENABLED=0` on Windows host).
 
-Last reported verification (2026-12-01):
+### Prior parts (historical, preserved separately)
 
-- `go build ./...` — passed.
-- `go test ./...` — passed (existing tests, cached output).
-- `go vet ./...` — passed.
-- `git diff --check` — no whitespace errors; Windows LF/CRLF warnings only.
-- Dedicated middleware, JWT, session and refresh repository tests were absent in the reported test output.
-
-Part 01 verification (2026-12-02):
-
-- `go test -count=1 -v ./internal/repo/grocery_list` — passed.
-- `go build ./...`, `go test -count=1 ./...`, `go vet ./...` — passed.
-- `git diff --cached --check` — passed after documentation whitespace cleanup and README restaging; Windows line-ending warnings only.
-- Swagger UI and YAML returned 200. OpenAPI validator passed during audit; route parity passed in uncached suite.
-- Real MySQL: create 201, list 200 with correct item; initial lookup failed (500, old image). Rebuilt app container; lookup 200, missing UUID 404, invalid UUID 400 via cURL, cross-user lookup 404. Create/list were before rebuild; not separately rerun afterward.
-- Both test-account logouts returned 200; User B's subsequent protected request returned 401 `INVALID_SESSION`. User A's post-logout rejection not separately checked. Duplicate registration returned 500 (known Part 03 issue).
-- Dedicated dummy accounts in existing development database, not isolated; test rows remain. No schema migration changes or destructive reset performed in this part.
-- Previous CI pass developer-confirmed, not independently inspected. PR #18 merged; four checks shown, individual outcomes unverified. Preliminary secret pattern check found no matches; not a comprehensive scan. `.env` untracked; historical secret exposure/build-context risks remain.
-
-Rerun relevant tests after code changes. See [baseline report](features/01-baseline.md) for limits.
-
-Part 02 verification (2026-12-12): fresh PostgreSQL and Docker startup, restart, graceful HTTP shutdown, migration recovery, all planned direct SQL constraint/trigger tests, core REST CRUD and token rotation/reuse checks passed. Build, uncached tests (13 packages), vet passed. Duplicate-phone HTTP test skipped; logout-specific immediate invalidation inconclusive and refresh-after-logout not reported. See [Part 02 report](features/02-safe-migrations.md) for details and remaining checks.
-
-Part 03 verification: build, uncached Go tests (15 tested packages), vet and unstaged diff check passed on 2026-12-18; uncached tests and vet passed again on 2026-12-19. Swagger tests verify availability, route parity and request ID response header declarations. Isolated PostgreSQL 17 migrations 001–008 verified; actual duplicate registration 409, duplicate-email profile 409 and unchanged profile PATCH 200 observed. Duplicate-phone profile conflict body observed; automated test verifies 409. Grocery UTC API/IST SQL, paise storage and development Compose IST were verified. On 2026-12-19, all 15 isolated PostgreSQL acceptance checks passed using a fresh API build on port 1713 and kirana_test on port 5433. Registration and grocery creation returned 201; unchanged update returned 200; cross-user grocery GET/PATCH/DELETE returned 404; uppercase ITEM_NAME and null quantity returned 400; PostgreSQL confirmed the zero-price update. No new migrations; no React, pagination or actual limiter. See [Part 03 report](features/03-api-conventions.md) for evidence limitations.
+- **Part 01 (2026-12-02):** Merged via PR #18; baseline regression passed on dev MySQL DB (see `features/01-baseline.md`).
+- **Part 02 (2026-12-12):** Merged via PR #20 (`1118b06`); PostgreSQL 17 migration & recovery checks passed; 6 CI checks passed (see `features/02-safe-migrations.md`).
+- **Part 03 (2026-12-19):** Merged via PR #21 (`61a1682`); 15 Go packages, vet, and 15 isolated PostgreSQL acceptance checks passed; 6 CI checks passed as developer-reported (see `features/03-api-conventions.md`).
+- Historical manual auth checks remain recorded in `features/authentication.md`.
 
 ## 10. Pending work and known risks
 
 | Roadmap ID | Work | Status |
 |---|---|---|
-| Part 01 | Baseline verification | Merged via PR #18; closed for progression with isolated DB coverage deferred to Part 02; exact hashes, individual CI outcomes and final staged-review evidence outstanding |
-| Part 02 | Safe migrations and reproducible local environments | Merged via PR #20; six CI checks passed; completed for progression with documented limitations |
-| Part 03 | API conventions and functional errors | Completed and merged via PR #21; all six CI checks passed (developer-reported) |
-| Part 04 | Automated auth/session regression tests | Pending: JWT/middleware, real auth DB rollback, deterministic lock contention, ownership and concurrency; repository tests now present |
-| Part 05 | Auth rate limiting | Pending |
+| Part 01 | Baseline verification | Merged via PR #18 |
+| Part 02 | Safe migrations and reproducible local environments | Merged via PR #20 |
+| Part 03 | API conventions and functional errors | Merged via PR #21 |
+| Part 04 | Automated auth/session regression tests | Verified locally on `feature/04-auth-tests`; PR/CI/merge and `-race` pending |
+| Part 05 | Auth rate limiting and abuse protection | Next milestone |
 | Part 06 | React foundation and browser auth | Pending; no frontend implemented |
 | Parts 07–09 | Roles, recovery, verification, session management | Pending |
-| Parts 10–33 | Marketplace and launch foundations | Planned in ROADMAP.md; conditional/optional parts as specified |
+| Parts 10–33 | Marketplace and launch foundations | Planned in ROADMAP.md |
 | Parts 34–37 | Redis, Kafka, service extraction/gRPC, Kubernetes | Optional learning/scaling |
-
-Additional review items: separate credential lookup failures from infrastructure errors; verify hard-delete behaviour with restricted foreign keys; review session cleanup and refresh reuse retention; check secret history and avoid passing root credentials to the app. Confirm current status before treating these as fixed.
 
 ## 11. Architecture decisions
 
-Current implementation uses a modular-monolith direction, one PostgreSQL database, per-login sessions, hashed refresh tokens, session locks and transactional authentication writes. Save the reasons and trade-offs in `docs/decisions/`.
-
-Recommended (not finalized) business and architecture choices: single responsive React application with role-specific layouts; one shop per cart initially; cash on delivery first; vendor verification; introduce Redis, Kafka and microservices only after working business flows or a justified learning exercise.
+No new ADR needed for Part 04. Existing ADR `docs/decisions/001-session-authentication.md` remains current.
 
 ## 12. Next development step
 
-Current action: begin Part 04 — Automated authentication and session tests. Review the existing authentication implementation and test coverage before making changes.
-
-Next milestone: Part 04 — Automated authentication and session tests. Use its Prompt 1 in ROADMAP.md and attach ROADMAP.md, PROJECT_STATE.md, features/03-api-conventions.md, features/authentication.md, features/openapi-swagger.md, database-schema.md and dependency-map.md. Include Part 02 report and auth ADR if needed for migration/session context. Never attach `.env*` credential files or live tokens.
+1. Review, commit, push, open PR, pass CI, and merge `feature/04-auth-tests` into `main`.
+2. Update Part 04 commit/PR/merge hashes in `PROJECT_STATE.md`, `ROADMAP.md`, and `docs/features/04-auth-tests.md` after merge.
+3. Start **Part 05 — Authentication rate limiting and abuse protection** using its Prompt 1 in `ROADMAP.md`. Provide `ROADMAP.md`, `PROJECT_STATE.md`, `docs/features/04-auth-tests.md`, `docs/database-schema.md`, `docs/dependency-map.md`, `docs/features/authentication.md`, and `docs/features/openapi-swagger.md`. Never attach `.env*` files or live tokens.
 
 ## 13. How to maintain this file
 
-After each feature, update the date, feature ID, implementation status, test results, schema/API changes, frontend progress, unresolved risks, commit/PR and next feature. Keep detailed feature reports in `docs/features/` and design decisions in `docs/decisions/`. Do not copy the whole roadmap here.
-
-Before a new chat, obtain the actual current branch and commit with `git status -sb` and `git log -1 --oneline`. Share this file, ROADMAP.md and only the relevant code or feature reports. Never share `.env` or live tokens.
+After each feature, update the date, status, test results, unresolved risks, actual Git/PR identifiers, and next step. Keep secrets and live tokens out of documentation.
