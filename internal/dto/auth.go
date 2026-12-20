@@ -2,7 +2,7 @@ package dto
 
 type LoginRequest struct {
 	Email    string `json:"email" binding:"required,email,max=255"`
-	Password string `json:"password" binding:"required"`
+	Password string `json:"password" binding:"required,maxbytes"`
 }
 
 type LoginResponse struct {

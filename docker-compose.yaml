@@ -1,6 +1,7 @@
 services:
   postgres:
     image: postgres:17
+    command: ["postgres", "-c", "timezone=Asia/Kolkata"]
     container_name: postgres
     restart: always
     environment:

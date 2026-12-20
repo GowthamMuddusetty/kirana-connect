@@ -2,7 +2,27 @@ openapi: 3.0.3
 info:
   title: KiranaConnect API
   version: 1.0.0
-  description: REST API for accounts, sessions, and user-owned grocery items.
+  description: |
+    REST API for accounts, sessions, and user-owned grocery items.
+
+    Names, phone numbers, item names and categories are trimmed.
+    Email addresses are trimmed and converted to lowercase.
+    Passwords and tokens are preserved without modification.
+    Unknown JSON fields and multiple JSON values are rejected.
+    String validation is applied after normalization. Passwords must not exceed 72 UTF-8 bytes.
+
+    Response timestamps are expressed in UTC (RFC 3339). Prices are integer INR paise.
+    The server generates an X-Request-ID response header for request tracking.
+    Clients can use this ID when reporting errors.
+
+    Current list endpoints are not paginated. Future paginated endpoints will use
+    page (default 1), page_size (default 20, maximum 100), and meta.total_count
+    for the total matching records, with deterministic ordering.
+    Invalid pagination parameters will return HTTP 400 INVALID_REQUEST.
+
+    Planned rate limiting (Part 05): HTTP 429 RATE_LIMITED with message
+    "too many requests, please try again later" and Retry-After in seconds.
+    Rate limiting is not currently implemented.
 servers:
 - url: /
   description: Current server; when importing, configure the application base URL.
@@ -31,6 +51,9 @@ paths:
       responses:
         '201':
           description: user registered successfully
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
           content:
             application/json:
               schema:
@@ -62,6 +85,9 @@ paths:
       responses:
         '200':
           description: login successful
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
           content:
             application/json:
               schema:
@@ -97,6 +123,9 @@ paths:
       responses:
         '200':
           description: tokens refreshed successfully
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
           content:
             application/json:
               schema:
@@ -130,6 +159,9 @@ paths:
       responses:
         '200':
           description: logged out successfully
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
           content:
             application/json:
               schema:
@@ -151,6 +183,9 @@ paths:
       responses:
         '200':
           description: user profile fetched successfully
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
           content:
             application/json:
               schema:
@@ -174,7 +209,7 @@ paths:
       - Users
       summary: Update current user profile
       operationId: updateMyProfile
-      description: Provide at least one recognized non-null field.
+      description: Provide at least one recognized non-null field. Updating unchanged values succeeds with HTTP 200.
       security:
       - bearerAuth: []
       requestBody:
@@ -188,6 +223,9 @@ paths:
       responses:
         '200':
           description: user updated successfully
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
           content:
             application/json:
               schema:
@@ -225,10 +263,13 @@ paths:
               item_name: Rice
               quantity: 2
               category: Grains
-              price: 100
+              price: 10000
       responses:
         '201':
           description: grocery item created successfully
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
           content:
             application/json:
               schema:
@@ -254,6 +295,9 @@ paths:
       responses:
         '200':
           description: grocery items list fetched successfully
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
           content:
             application/json:
               schema:
@@ -266,7 +310,7 @@ paths:
                   quantity: 2
                   category: Grains
                   added_date: '2026-01-01T10:00:00Z'
-                  price: 100
+                  price: 10000
                   user_id: 123e4567-e89b-42d3-a456-426614174001
                 meta:
                   total_count: 1
@@ -296,6 +340,9 @@ paths:
       responses:
         '200':
           description: grocery item fetched successfully
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
           content:
             application/json:
               schema:
@@ -308,7 +355,7 @@ paths:
                   quantity: 2
                   category: Grains
                   added_date: '2026-01-01T10:00:00Z'
-                  price: 100
+                  price: 10000
                   user_id: 123e4567-e89b-42d3-a456-426614174001
         '500':
           $ref: '#/components/responses/InternalError'
@@ -325,8 +372,7 @@ paths:
       - Groceries
       summary: Update a grocery item
       operationId: updateGroceryItem
-      description: Provide at least one recognized non-null field. Items owned by another user are treated as not
-        found.
+      description: Provide at least one recognized non-null field. Updating unchanged values succeeds with HTTP 200. Items owned by another user are treated as not found.
       security:
       - bearerAuth: []
       requestBody:
@@ -337,10 +383,13 @@ paths:
               $ref: '#/components/schemas/UpdateGroceryRequest'
             example:
               quantity: 3
-              price: 120
+              price: 12000
       responses:
         '200':
           description: grocery updated successfully
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
           content:
             application/json:
               schema:
@@ -368,6 +417,9 @@ paths:
       responses:
         '200':
           description: grocery removed successfully
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
           content:
             application/json:
               schema:
@@ -385,6 +437,13 @@ paths:
         '404':
           $ref: '#/components/responses/GroceryNotFound'
 components:
+  headers:
+    RequestID:
+      description: Server-generated UUID used to correlate a request with application logs.
+      schema:
+        type: string
+        format: uuid
+      example: 123e4567-e89b-42d3-a456-426614174002
   securitySchemes:
     bearerAuth:
       type: http
@@ -393,6 +452,7 @@ components:
   schemas:
     RegisterRequest:
       type: object
+      additionalProperties: false
       required:
       - name
       - email
@@ -419,8 +479,11 @@ components:
           type: string
           format: password
           minLength: 8
+          maxLength: 72
+          description: Maximum 72 UTF-8 bytes. Passwords are not trimmed.
     LoginRequest:
       type: object
+      additionalProperties: false
       required:
       - email
       - password
@@ -433,8 +496,11 @@ components:
           type: string
           format: password
           minLength: 1
+          maxLength: 72
+          description: Maximum 72 UTF-8 bytes. Passwords are not trimmed.
     RefreshRequest:
       type: object
+      additionalProperties: false
       required:
       - refresh_token
       properties:
@@ -443,6 +509,7 @@ components:
           minLength: 1
     UpdateProfileRequest:
       type: object
+      additionalProperties: false
       minProperties: 1
       description: At least one recognized non-null field is required.
       properties:
@@ -464,6 +531,7 @@ components:
           description: Must contain a non-whitespace character.
     CreateGroceryRequest:
       type: object
+      additionalProperties: false
       required:
       - item_name
       - quantity
@@ -491,10 +559,11 @@ components:
           format: int32
           minimum: 0
           maximum: 2147483647
-          description: Integer price; currency and unit are not specified by the API.
+          description: Price in INR paise (100 paise = 1 rupee).
           default: 0
     UpdateGroceryRequest:
       type: object
+      additionalProperties: false
       minProperties: 1
       description: At least one recognized non-null field is required.
       properties:
@@ -520,7 +589,7 @@ components:
           format: int32
           minimum: 0
           maximum: 2147483647
-          description: Integer price; currency and unit are not specified by the API.
+          description: Price in INR paise (100 paise = 1 rupee).
     Profile:
       type: object
       required:
@@ -568,8 +637,14 @@ components:
         added_date:
           type: string
           format: date-time
+          description: Timestamp in UTC (RFC 3339).
+          example: '2026-01-01T10:00:00Z'
         price:
           type: integer
+          format: int32
+          minimum: 0
+          maximum: 2147483647
+          description: Price in INR paise (100 paise = 1 rupee).
         user_id:
           type: string
           format: uuid
@@ -615,6 +690,8 @@ components:
         total_count:
           type: integer
           format: int64
+          minimum: 0
+          description: Total matching records owned by the authenticated user.
     GroceryListResponse:
       allOf:
       - $ref: '#/components/schemas/MessageResponse'
@@ -646,7 +723,10 @@ components:
               type: string
   responses:
     BadRequest:
-      description: Invalid JSON, validation failure, invalid UUID, or empty update.
+      description: Invalid JSON, unknown JSON fields, multiple JSON values, validation failure, invalid UUID, or empty update.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
       content:
         application/json:
           schema:
@@ -659,6 +739,9 @@ components:
                   message: invalid request body
     Unauthorized:
       description: Missing or invalid access token, user, or session.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
       content:
         application/json:
           schema:
@@ -681,6 +764,9 @@ components:
                   message: invalid or expired session
     InvalidCredentials:
       description: Invalid email or password.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
       content:
         application/json:
           schema:
@@ -693,6 +779,9 @@ components:
                   message: invalid email or password
     InvalidRefreshToken:
       description: Invalid, expired, revoked, or reused refresh token.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
       content:
         application/json:
           schema:
@@ -705,6 +794,9 @@ components:
                   message: invalid or expired refresh token
     AccountInactive:
       description: The account is inactive.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
       content:
         application/json:
           schema:
@@ -717,6 +809,9 @@ components:
                   message: your account is inactive
     UserNotFound:
       description: The user was not found.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
       content:
         application/json:
           schema:
@@ -729,6 +824,9 @@ components:
                   message: user not found
     GroceryNotFound:
       description: The item does not exist or does not belong to this user.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
       content:
         application/json:
           schema:
@@ -741,6 +839,9 @@ components:
                   message: grocery item not found
     Conflict:
       description: Email or phone already exists.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
       content:
         application/json:
           schema:
@@ -758,6 +859,9 @@ components:
                   message: phone already exists
     InternalError:
       description: An internal server error occurred.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
       content:
         application/json:
           schema:

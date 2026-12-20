@@ -3,6 +3,7 @@ package handler
 import (
 	"bytes"
 	"context"
+	"strings"
 
 	"encoding/json"
 	"errors"
@@ -107,7 +108,7 @@ func TestGroceryHandler(t *testing.T) {
 			setupMock: func(m *MockGroceryService) {
 			},
 			expectedStatus: 400,
-			expectedBody:   "item_name must not be blank",
+			expectedBody:   "item_name is required",
 		},
 		{
 			name:   "Get Grocery List - Authenticated User",
@@ -184,6 +185,87 @@ func TestGroceryHandler(t *testing.T) {
 			expectedBody:   "internal server error",
 			unexpectedBody: []string{"database unavailable"},
 		},
+		{
+			name:   "Add Grocery - Normalizes Input",
+			method: "POST",
+			url:    "/api/v1/groceries",
+			payload: dto.CreateGroceryRequest{
+				ItemName: "  Milk  ",
+				Category: "  Dairy  ",
+				Quantity: 2,
+				Price:    60,
+			},
+			setupMock: func(m *MockGroceryService) {
+				m.On("CreateGroceryItem", mock.Anything,
+					dto.CreateGroceryRequest{
+						ItemName: "Milk",
+						Category: "Dairy",
+						Quantity: 2,
+						Price:    60,
+					}, validUserID).Return(nil).Once()
+			},
+			expectedStatus: 201,
+			expectedBody:   "created",
+		},
+		{
+			name:   "Update Grocery - Normalizes Input",
+			method: "PATCH",
+			url:    "/api/v1/groceries/" + validItemID,
+			payload: dto.UpdateGroceryRequest{
+				ItemName: stringPtr("  Milk  "),
+				Category: stringPtr("  Dairy  "),
+			},
+			setupMock: func(m *MockGroceryService) {
+				m.On("UpdateGroceryItem", mock.Anything,
+					validItemID, validUserID,
+					dto.UpdateGroceryRequest{
+						ItemName: stringPtr("Milk"),
+						Category: stringPtr("Dairy"),
+					}).Return(nil).Once()
+			},
+			expectedStatus: 200,
+			expectedBody:   "updated",
+		},
+		{
+			name:           "Get Grocery - Invalid UUID",
+			method:         "GET",
+			url:            "/api/v1/groceries/invalid-id",
+			setupMock:      func(m *MockGroceryService) {},
+			expectedStatus: 400,
+			expectedBody:   "invalid grocery ID",
+		},
+		{
+			name:           "Update Grocery - Invalid UUID",
+			method:         "PATCH",
+			url:            "/api/v1/groceries/invalid-id",
+			payload:        dto.UpdateGroceryRequest{ItemName: stringPtr("Milk")},
+			setupMock:      func(m *MockGroceryService) {},
+			expectedStatus: 400,
+			expectedBody:   "invalid grocery ID",
+		},
+		{
+			name:           "Delete Grocery - Invalid UUID",
+			method:         "DELETE",
+			url:            "/api/v1/groceries/invalid-id",
+			setupMock:      func(m *MockGroceryService) {},
+			expectedStatus: 400,
+			expectedBody:   "invalid grocery ID",
+		},
+		{
+			name:   "Get Grocery - Normalizes UUID",
+			method: "GET",
+			url:    "/api/v1/groceries/" + strings.ToUpper(validItemID),
+			setupMock: func(m *MockGroceryService) {
+				m.On("GetGroceryItemByID", mock.Anything,
+					validItemID, validUserID).
+					Return(models.GroceryItem{
+						ID:     validItemID,
+						UserID: validUserID,
+					}, nil).Once()
+			},
+			expectedStatus: 200,
+			expectedBody:   "grocery item fetched successfully",
+		},
 	}
 
 	for _, tt := range tests {
@@ -221,4 +303,38 @@ func TestGroceryHandler(t *testing.T) {
 			ms.AssertExpectations(t)
 		})
 	}
+}
+
+func TestInvalidGroceryPatch(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	ms := new(MockGroceryService)
+	h := NewGroceryHandler(ms)
+
+	r := gin.New()
+	r.Use(mockAuthMiddleware(uuid.NewString()))
+	r.PATCH("/api/v1/groceries/:id", h.UpdateGroceryItem)
+
+	for _, body := range []string{
+		`{}`,
+		`{"quantity":`,
+		`{"unknown_field":123}`,
+		`{"quantity":2,"unknown_field":123}`,
+	} {
+		req := httptest.NewRequest(
+			http.MethodPatch,
+			"/api/v1/groceries/"+uuid.NewString(),
+			bytes.NewBufferString(body),
+		)
+		req.Header.Set("Content-Type", "application/json")
+
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.Contains(t, w.Body.String(), "INVALID_REQUEST")
+	}
+
+	ms.AssertNotCalled(t, "UpdateGroceryItem",
+		mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 }

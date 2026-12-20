@@ -129,3 +129,40 @@ func TestRequestValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestPasswordByteLimit(t *testing.T) {
+	for _, password := range []string{
+		strings.Repeat("a", 72),
+		strings.Repeat("é", 36),
+	} {
+		assert.NoError(t, binding.Validator.ValidateStruct(
+			LoginRequest{Email: "alice@example.com", Password: password},
+		))
+	}
+
+	for _, password := range []string{
+		strings.Repeat("a", 73),
+		strings.Repeat("é", 37),
+	} {
+		assert.Error(t, binding.Validator.ValidateStruct(
+			LoginRequest{Email: "alice@example.com", Password: password},
+		))
+	}
+}
+
+func TestRegisterPasswordByteLimit(t *testing.T) {
+	req := CreateUserRequest{
+		Name:  "Alice",
+		Email: "alice@example.com",
+		Phone: "1234567890",
+	}
+
+	req.Password = strings.Repeat("a", 72)
+	assert.NoError(t, binding.Validator.ValidateStruct(req))
+
+	req.Password = strings.Repeat("a", 73)
+	assert.Error(t, binding.Validator.ValidateStruct(req))
+
+	req.Password = strings.Repeat("é", 37)
+	assert.Error(t, binding.Validator.ValidateStruct(req))
+}

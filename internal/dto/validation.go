@@ -18,4 +18,10 @@ func init() {
 	}); err != nil {
 		panic("failed to register notblank validation: " + err.Error())
 	}
+
+	if err := validate.RegisterValidation("maxbytes", func(field validator.FieldLevel) bool {
+		return len(field.Field().String()) <= 72
+	}); err != nil {
+		panic("failed to register maxbytes validation: " + err.Error())
+	}
 }

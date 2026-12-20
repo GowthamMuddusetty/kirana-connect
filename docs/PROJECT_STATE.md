@@ -1,17 +1,18 @@
 # KiranaConnect — Project State
 
-Last updated: 2026-12-12
+Last updated: 2026-12-19
 Current milestone: Part 03 — Finish API conventions and fix functional errors.
 Roadmap: V3.0, with PostgreSQL scope corrections.
-Working branch: `main`; synchronized with `origin/main`.
+Working branch: `feature/03-api-conventions` (developer-confirmed creation; recheck current branch/HEAD). Starting main HEAD: `e9f320b`, synchronized at the start of Part 03.
 Part 01: Completed and merged via PR #18.
 Part 02: Completed for progression with documented limitations.
-Pull request: #20 (Merged).
-Feature commit: `5b23efb`.
-Merge commit: `1118b06`.
-CI checks: All 6 passed.
+Part 03: implementation and acceptance testing complete; final Git review, commit, PR, CI and merge remain pending.
+Part 02 pull request: #20 (Merged).
+Part 02 feature commit: `5b23efb`.
+Part 02 merge commit: `1118b06`.
+Part 02 CI checks: All 6 passed.
 
-> Living document. Actual repository and test evidence take priority. See [Part 02 report](features/02-safe-migrations.md) for current evidence; historical tests below are not new PostgreSQL results.
+> Living document. Actual repository and test evidence take priority. See [Part 02 report](features/02-safe-migrations.md) and [Part 03 report](features/03-api-conventions.md) for current evidence; historical tests below are not new PostgreSQL results.
 
 ## 1. Project purpose
 
@@ -52,7 +53,7 @@ The learning goal is to build a production-oriented full-stack application while
 - [x] Refresh token expiry capped at the session expiry during login and rotation.
 - [x] Access JWT contains `session_id`; middleware checks session ownership, expiry and revocation, plus user status.
 - [x] Session checks reject revoked/expired sessions; PostgreSQL compromise rejection verified, logout-specific rejection inconclusive.
-- [x] Login transaction error handling: return 500 without tokens when the transaction fails (code fix reported; dedicated failure regression test still to verify).
+- [x] Login transaction error handling: return 500 without tokens when the transaction fails (handler-level generic 500 regression passed in Part 03; real transaction failure coverage remains Part 04).
 
 ### Other existing backend work
 
@@ -75,6 +76,16 @@ The learning goal is to build a production-oriented full-stack application while
 - [ ] Record exact Part 01 commit/merge hashes and verify individual PR #18 CI outcomes. Final post-package staged review evidence was not supplied.
 - See [Part 01 baseline report](features/01-baseline.md).
 - See [OpenAPI and Swagger feature report](features/openapi-swagger.md).
+
+### Part 03 API conventions (local implementation)
+
+- [x] Byte-aware 72-byte password bound, trim/lowercase normalization, strict JSON decoding and PATCH/UUID regression tests.
+- [x] Server-generated Request IDs, scoped error logs and CORS exposure.
+- [x] Integer INR paise; UTC grocery API timestamps and IST local SQL display.
+- [x] Duplicate email/phone 409; unchanged profile PATCH verified on real PostgreSQL; matched-row repository tests pass.
+- [x] OpenAPI request/response conventions, all 11 route matches and response header tests.
+- [x] Future page/page_size and HTTP 429 conventions defined, not implemented.
+- [x] Isolated PostgreSQL acceptance: all 15 checks passed, including unchanged grocery updates, cross-user ownership, strict JSON and zero price. Final Git review, commit, PR, CI and merge remain pending.
 
 ## 4. Authentication rules to preserve
 
@@ -129,7 +140,7 @@ Final local PostgreSQL has eight tables and migrations 001–008 with SHA-256 ch
 | GET, POST | `/api/v1/groceries` | List or add personal grocery items |
 | GET, PATCH, DELETE | `/api/v1/groceries/:id` | Read, update or delete own grocery item |
 
-Auth routes accept JSON. Protected routes use `Authorization: Bearer <access_token>`. Refresh and logout accept `refresh_token`. The latest supplied OpenAPI specification documents login and refresh tokens in `data`. Success responses use `message`, optional `data`, and list metadata `meta.total_count`; errors use `error.code` and `error.message`. The earlier `_msg`, `_status`, `_data`, `_totalcount` format is historical and must not be assumed current. Current routes and core runtime responses were verified in Part 02. Duplicate email/phone mapping now returns 409; spec response definitions still need review.
+Auth routes accept JSON. Protected routes use `Authorization: Bearer <access_token>`. Refresh and logout accept `refresh_token`. The latest supplied OpenAPI specification documents login and refresh tokens in `data`. Success responses use `message`, optional `data`, and list metadata `meta.total_count`; errors use `error.code` and `error.message`. The earlier `_msg`, `_status`, `_data`, `_totalcount` format is historical and must not be assumed current. Current routes and core runtime responses were verified in Part 02. Duplicate email/phone mapping returns 409 CONFLICT and is documented/tested. Part 03 adds normalization, strict JSON, canonical UUIDs, server-generated X-Request-ID response headers, integer INR paise and UTC grocery timestamps. Pagination and 429 are future contracts, not live features. See [Part 03 report](features/03-api-conventions.md).
 
 The latest specification documents 11 operations and does not include `DELETE /api/v1/users/me`. The audited application router registers neither user-delete nor user-list. The older user-list handler/test route is not an active API.
 
@@ -146,7 +157,9 @@ The latest specification documents 11 operations and does not include `DELETE /a
 | `internal/handler/routes.go` | Public and protected routes |
 | `internal/handler/user_handler.go` | Authentication HTTP handlers |
 | `internal/service/user/service.go` | Authentication business logic and transactions |
-| `internal/middleware/auth.go` | JWT, session and user validation |
+| `internal/middleware/auth.go` | JWT, session and user validation; request-correlated logs |
+| `internal/middleware/request_id.go`, `pkg/logger/request.go` | Server-generated request IDs and scoped Zap logging |
+| `internal/handler/request_validation.go`, `internal/dto/normalization.go` | Decode, normalize and validate JSON requests |
 | `internal/repo/session/` | Session creation, lookup, locking and revocation |
 | `internal/repo/refresh_token/` | Refresh token hash storage, lookup, rotation and revocation |
 | `internal/repo/user/` | User persistence |
@@ -228,13 +241,15 @@ Rerun relevant tests after code changes. See [baseline report](features/01-basel
 
 Part 02 verification (2026-12-12): fresh PostgreSQL and Docker startup, restart, graceful HTTP shutdown, migration recovery, all planned direct SQL constraint/trigger tests, core REST CRUD and token rotation/reuse checks passed. Build, uncached tests (13 packages), vet passed. Duplicate-phone HTTP test skipped; logout-specific immediate invalidation inconclusive and refresh-after-logout not reported. See [Part 02 report](features/02-safe-migrations.md) for details and remaining checks.
 
+Part 03 verification: build, uncached Go tests (15 tested packages), vet and unstaged diff check passed on 2026-12-18; uncached tests and vet passed again on 2026-12-19. Swagger tests verify availability, route parity and request ID response header declarations. Isolated PostgreSQL 17 migrations 001–008 verified; actual duplicate registration 409, duplicate-email profile 409 and unchanged profile PATCH 200 observed. Duplicate-phone profile conflict body observed; automated test verifies 409. Grocery UTC API/IST SQL, paise storage and development Compose IST were verified. On 2026-12-19, all 15 isolated PostgreSQL acceptance checks passed using a fresh API build on port 1713 and kirana_test on port 5433. Registration and grocery creation returned 201; unchanged update returned 200; cross-user grocery GET/PATCH/DELETE returned 404; uppercase ITEM_NAME and null quantity returned 400; PostgreSQL confirmed the zero-price update. No new migrations; no React, pagination or actual limiter. See [Part 03 report](features/03-api-conventions.md) for evidence limitations.
+
 ## 10. Pending work and known risks
 
 | Roadmap ID | Work | Status |
 |---|---|---|
 | Part 01 | Baseline verification | Merged via PR #18; closed for progression with isolated DB coverage deferred to Part 02; exact hashes, individual CI outcomes and final staged-review evidence outstanding |
-| Part 02 | Safe migrations and reproducible local environments | PostgreSQL implementation and core local checks passed; PR and remaining acceptance dispositions pending |
-| Part 03 | API conventions and functional errors | Next: verify conflict/no-op contracts (mapping implemented), bcrypt byte limit, UTC, price units, pagination, request IDs |
+| Part 02 | Safe migrations and reproducible local environments | Merged via PR #20; six CI checks passed; completed for progression with documented limitations |
+| Part 03 | API conventions and functional errors | Implementation and acceptance testing complete; final Git review, commit, PR, CI and merge pending |
 | Part 04 | Automated auth/session regression tests | Pending: JWT/middleware, real auth DB rollback, deterministic lock contention, ownership and concurrency; repository tests now present |
 | Part 05 | Auth rate limiting | Pending |
 | Part 06 | React foundation and browser auth | Pending; no frontend implemented |
@@ -252,9 +267,9 @@ Recommended (not finalized) business and architecture choices: single responsive
 
 ## 12. Next development step
 
-Current action: review final staged diff, verify OpenAPI conflict/not-found responses and README setup, confirm no secrets, resolve or explicitly defer outstanding acceptance items, then commit/push/raise PR with developer approval. CI/merge not confirmed. After merge update this file with real hashes and check outcomes.
+Current action: review Part 03 changes and Git status, then stage/commit/push and raise a PR only with developer approval. Part 03 CI/merge not confirmed. After merge update this file, roadmap and feature report with actual hashes and check outcomes.
 
-Next feature: Part 03 — Finish API conventions and fix functional errors. Use its Prompt 1 in ROADMAP.md and attach ROADMAP.md, PROJECT_STATE.md, features/02-safe-migrations.md, database-schema.md, dependency-map.md, features/authentication.md and features/openapi-swagger.md. Never attach `.env*` credential files or live tokens.
+Next feature after Part 03 acceptance and merge: Part 04 — Automated authentication and session tests. Use its Prompt 1 in ROADMAP.md and attach ROADMAP.md, PROJECT_STATE.md, features/03-api-conventions.md, features/authentication.md, features/openapi-swagger.md, database-schema.md and dependency-map.md. Include Part 02 report and auth ADR if needed for migration/session context. Never attach `.env*` credential files or live tokens.
 
 ## 13. How to maintain this file
 

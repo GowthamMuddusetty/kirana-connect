@@ -62,3 +62,54 @@ func TestDocumentedOperationsMatchRegisteredRoutes(t *testing.T) {
 	}
 	require.Equal(t, registered, documented)
 }
+
+func TestDocumentedRequestIDHeaders(t *testing.T) {
+	type responseDoc struct {
+		Ref     string `yaml:"$ref"`
+		Headers map[string]struct {
+			Ref string `yaml:"$ref"`
+		} `yaml:"headers"`
+	}
+
+	var spec struct {
+		Paths      map[string]map[string]yaml.Node `yaml:"paths"`
+		Components struct {
+			Responses map[string]responseDoc `yaml:"responses"`
+			Headers   map[string]any         `yaml:"headers"`
+		} `yaml:"components"`
+	}
+
+	require.NoError(t, yaml.Unmarshal(api.OpenAPISpec, &spec))
+	require.Contains(t, spec.Components.Headers, "RequestID")
+
+	for path, methods := range spec.Paths {
+		for method, node := range methods {
+			if method == "parameters" {
+				continue
+			}
+
+			var operation struct {
+				Responses map[string]responseDoc `yaml:"responses"`
+			}
+
+			require.NoError(t, node.Decode(&operation))
+			require.NotEmpty(t, operation.Responses)
+
+			for status, resp := range operation.Responses {
+				if resp.Ref != "" {
+					name := strings.TrimPrefix(
+						resp.Ref, "#/components/responses/",
+					)
+					require.Contains(t, spec.Components.Responses, name)
+					resp = spec.Components.Responses[name]
+				}
+
+				require.Contains(t, resp.Headers, "X-Request-ID",
+					"%s %s %s", method, path, status)
+
+				require.Equal(t, "#/components/headers/RequestID",
+					resp.Headers["X-Request-ID"].Ref)
+			}
+		}
+	}
+}

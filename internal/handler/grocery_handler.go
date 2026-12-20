@@ -30,13 +30,13 @@ func (h *GroceryHandler) CreateGroceryItem(c *gin.Context) {
 	}
 
 	var req dto.CreateGroceryRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := bindAndValidateJSON(c, &req); err != nil {
 		respondWithBindingError(c, err)
 		return
 	}
 
 	if err := h.service.CreateGroceryItem(c.Request.Context(), req, userID); err != nil {
-		logger.Logger.Errorf("failed to create grocery item: %v", err)
+		logger.WithRequest(c).Errorf("failed to create grocery item: %v", err)
 		respondWithInternalServerError(c)
 		return
 	}
@@ -54,7 +54,7 @@ func (h *GroceryHandler) ListGroceryItems(c *gin.Context) {
 
 	items, err := h.service.ListGroceryItems(c.Request.Context(), userID)
 	if err != nil {
-		logger.Logger.Errorf("failed to get grocery list: %v", err)
+		logger.WithRequest(c).Errorf("failed to get grocery list: %v", err)
 		respondWithInternalServerError(c)
 		return
 	}
@@ -74,12 +74,13 @@ func (h *GroceryHandler) GetGroceryItemByID(c *gin.Context) {
 		return
 	}
 
-	id := c.Param("id")
-	if _, err := uuid.Parse(id); err != nil {
+	parsedID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
 		response.Error(c, http.StatusBadRequest,
 			apperrors.CodeInvalidRequest, "invalid grocery ID")
 		return
 	}
+	id := parsedID.String()
 
 	item, err := h.service.GetGroceryItemByID(
 		c.Request.Context(), id, userID,
@@ -91,7 +92,7 @@ func (h *GroceryHandler) GetGroceryItemByID(c *gin.Context) {
 			return
 		}
 
-		logger.Logger.Errorf("failed to get grocery item: %v", err)
+		logger.WithRequest(c).Errorf("failed to get grocery item: %v", err)
 		respondWithInternalServerError(c)
 		return
 	}
@@ -108,7 +109,7 @@ func (h *GroceryHandler) UpdateGroceryItem(c *gin.Context) {
 	}
 
 	var req dto.UpdateGroceryRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := bindAndValidateJSON(c, &req); err != nil {
 		respondWithBindingError(c, err)
 		return
 	}
@@ -119,12 +120,13 @@ func (h *GroceryHandler) UpdateGroceryItem(c *gin.Context) {
 		return
 	}
 
-	id := c.Param("id")
-	if _, err := uuid.Parse(id); err != nil {
+	parsedID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
 		response.Error(c, http.StatusBadRequest,
 			apperrors.CodeInvalidRequest, "invalid grocery ID")
 		return
 	}
+	id := parsedID.String()
 
 	if err := h.service.UpdateGroceryItem(
 		c.Request.Context(), id, userID, req,
@@ -135,7 +137,7 @@ func (h *GroceryHandler) UpdateGroceryItem(c *gin.Context) {
 			return
 		}
 
-		logger.Logger.Errorf("failed to update grocery: %v", err)
+		logger.WithRequest(c).Errorf("failed to update grocery: %v", err)
 		respondWithInternalServerError(c)
 		return
 	}
@@ -152,12 +154,13 @@ func (h *GroceryHandler) RemoveGroceryItem(c *gin.Context) {
 		return
 	}
 
-	id := c.Param("id")
-	if _, err := uuid.Parse(id); err != nil {
+	parsedID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
 		response.Error(c, http.StatusBadRequest,
 			apperrors.CodeInvalidRequest, "invalid grocery ID")
 		return
 	}
+	id := parsedID.String()
 
 	if err := h.service.RemoveGroceryItem(
 		c.Request.Context(), id, userID,
@@ -168,7 +171,7 @@ func (h *GroceryHandler) RemoveGroceryItem(c *gin.Context) {
 			return
 		}
 
-		logger.Logger.Errorf("failed to remove grocery: %v", err)
+		logger.WithRequest(c).Errorf("failed to remove grocery: %v", err)
 		respondWithInternalServerError(c)
 		return
 	}
