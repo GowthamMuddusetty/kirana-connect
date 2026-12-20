@@ -1,13 +1,13 @@
 # KiranaConnect — Project State
 
 Last updated: 2026-12-20
-Current milestone: Part 04 — Automated authentication and session tests (verified locally; PR/CI/merge pending).
+Current milestone: Part 05 — Authentication rate limiting and abuse protection.
 Roadmap: V3.0, with PostgreSQL scope corrections.
-Working branch: `feature/04-auth-tests` (branched from `main` at `85bd460`).
+Working branch: `main` at Part 04 merge commit `ad97523`.
 Part 01: Completed and merged via PR #18.
 Part 02: Completed for progression with documented limitations (PR #20, feature `5b23efb`, merge `1118b06`, 6 CI checks passed).
 Part 03: Completed and merged via PR #21 (feature `6211a00`, merge `61a1682`, all 6 CI checks passed as developer-reported).
-Part 04: Implemented and verified locally on `feature/04-auth-tests`; PR/CI/merge pending.
+Part 04: Completed and merged via PR #22 (feature `ded8176`, merge `ad97523`, all 6 CI checks passed).
 
 > Living document. Actual repository and test evidence take priority. See [Part 02 report](features/02-safe-migrations.md), [Part 03 report](features/03-api-conventions.md), and [Part 04 report](features/04-auth-tests.md) for current evidence; historical manual tests below are kept separate from automated evidence.
 

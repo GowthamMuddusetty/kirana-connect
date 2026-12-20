@@ -54,7 +54,7 @@ Keep existing authentication.md, openapi-swagger.md and 001-session-authenticati
 - [x] Part 01 — Verify current code and save a clean baseline (Required; merged via PR #18, with isolated DB testing deferred to Part 02 and individual CI outcomes/exact hashes unverified)
 - [x] Part 02 — Safe migrations and reproducible local environments (Completed for progression; PostgreSQL migration merged via PR #20; all 6 CI checks passed; documented limitations remain)
 - [x] Part 03 — Finish API conventions and fix functional errors (Required; completed and merged via PR #21; feature commit `6211a00`, merge commit `61a1682`, all six CI checks passed as reported)
-- [ ] Part 04 — Automated authentication and session tests (Required)
+- [x] Part 04 — Automated authentication and session tests (Required; completed and merged via PR #22, feature `ded8176`, merge `ad97523`, all 6 CI checks passed)
 - [ ] Part 05 — Authentication rate limiting and abuse protection (Required)
 - [ ] Part 06 — React foundation and secure browser authentication (Required)
 - [ ] Part 07 — Roles and resource authorization (Required)

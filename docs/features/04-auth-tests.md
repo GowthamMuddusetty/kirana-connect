@@ -1,7 +1,7 @@
 # Part 04 — Automated authentication and session tests
 
 Last updated: 2026-12-20
-Status: Implemented and verified locally on branch `feature/04-auth-tests` (base commit `85bd460`); PR, CI, and merge pending. Not a production-readiness certification.
+Status: Completed and merged via PR #22. Feature commit: `ded8176`; merge commit: `ad97523`; all 6 CI checks passed. Not a production-readiness certification.
 Prerequisite: Part 03 completed and merged via PR #21 (`61a1682`).
 Next milestone: Part 05 — Authentication rate limiting and abuse protection.
 
