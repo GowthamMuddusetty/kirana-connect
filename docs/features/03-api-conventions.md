@@ -1,9 +1,9 @@
 # Part 03 — Finish API conventions and fix functional errors
 
-Last reviewed: 2026-12-19
-Status: Implementation and Part 03 acceptance testing complete. Git review, commit, PR, CI and merge remain pending.
+Last reviewed: 2026-12-20
+Status: Completed and merged via PR #21. Feature commit: `6211a00`; merge commit: `61a1682`; all six CI checks passed (developer-reported).
 Prerequisite: Part 02 completed for progression with documented limitations (PR #20).
-Next milestone after acceptance and merge: Part 04 — Automated authentication and session tests.
+Next milestone: Part 04 — Automated authentication and session tests.
 
 ## 1. Business goal and scope
 
@@ -122,17 +122,17 @@ HTTP 429 Too Many Requests, `RATE_LIMITED`, message `too many requests, please t
 
 ## 7. Git / PR and next action
 
-Part 03 branch was created as `feature/03-api-conventions` (developer-confirmed). Starting main HEAD: `e9f320b`, synchronized with origin/main at start. Working-tree changes observed; last branch/HEAD must be rechecked. No Part 03 commit, PR, CI or merge confirmed. Prior Part 02 PR #20 status is unchanged.
+Part 03 was completed on `feature/03-api-conventions` and merged via PR #21. Feature commit: `6211a00`; merge commit: `61a1682`. All six CI checks passed according to the developer. Local Git confirms both commits and shows main at the merge commit. Starting main HEAD was `e9f320b`. Prior Part 02 PR #20 status is unchanged.
 
-After final review and approval, proposed commit: `feat: finalize API conventions and validation`.
-Proposed PR title: `Part 03: Finalize API conventions and fix functional errors`.
-PR description: preserve current REST envelopes; add byte-aware passwords, normalization, strict JSON and UUID handling; document paise/UTC and add request IDs/CORS/logging; update Swagger and regression tests. List actual automated and real DB results and any explicitly accepted gaps; no schema migration, rate limiter or frontend yet.
+Historical proposed commit message: `feat: finalize API conventions and validation`.
+Historical proposed PR title: `Part 03: Finalize API conventions and fix functional errors`.
+Historical proposed PR description: preserve current REST envelopes; add byte-aware passwords, normalization, strict JSON and UUID handling; document paise/UTC and add request IDs/CORS/logging; update Swagger and regression tests. List actual automated and real DB results and any explicitly accepted gaps; no schema migration, rate limiter or frontend yet.
 
-After approval and confirmed merge, update PROJECT_STATE.md, ROADMAP.md and this report with actual commit/PR/CI/merge evidence. Start Part 04 using Prompt 1 in ROADMAP.md; supply docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/03-api-conventions.md, docs/features/authentication.md, docs/features/openapi-swagger.md, docs/database-schema.md and docs/dependency-map.md. Include Part 02 report and auth ADR only when needed for migration/session context. Do not supply secrets or live tokens.
+Part 03 merge evidence is recorded in PROJECT_STATE.md, ROADMAP.md and this report. Start Part 04 using Prompt 1 in ROADMAP.md; supply docs/ROADMAP.md, docs/PROJECT_STATE.md, docs/features/03-api-conventions.md, docs/features/authentication.md, docs/features/openapi-swagger.md, docs/database-schema.md and docs/dependency-map.md. Include Part 02 report and auth ADR only when needed for migration/session context. Do not supply secrets or live tokens.
 
-### Safe Git review and staging checklist
+### Historical Git review and staging checklist
 
-Do not run commit/push until final Git review is complete and the developer approves. From the repository root, run:
+The following checklist is retained as historical review guidance; Part 03 is already merged. For future changes, review from the repository root:
 
 ```powershell
 git status -sb
@@ -143,9 +143,9 @@ git diff
 git ls-files --others --exclude-standard
 ```
 
-Confirm the feature branch and review untracked source/test/docs files separately. Compare these generated documents with current repository versions before replacing. If still on main, stop and confirm the appropriate feature-branch workflow before staging. Never stage .env files, credentials, tokens, private keys or unrelated changes.
+Historical guidance: confirm the feature branch and review untracked source/test/docs files separately. Compare generated documents with current repository versions before replacing. Never stage .env files, credentials, tokens, private keys or unrelated changes.
 
-After reviewing, use explicit paths or interactive staging. The following is the intended file set; inspect any other changed files separately:
+The following was the proposed Part 03 staging guidance, retained for history; do not rerun it for the completed feature:
 
 ```powershell
 git add -- api/swagger.yaml Grocery-Shop.postman_collection.json docker-compose.yaml cmd/server/main.go cors/cors.go cors/cors_test.go
@@ -159,11 +159,11 @@ git status -sb
 
 Only use directory-level staging above if all files in those directories are reviewed and intended; otherwise stage specific files instead. Review formatting-only files and leave unrelated changes unstaged. Run the final build, uncached tests and vet on the exact intended source if further code changes are made. Inspect staged content for accidental credentials without posting secrets in chat.
 
-After explicit approval, proposed commands (not run):
+Historical proposed commands, retained for reference only:
 
 ```powershell
 git commit -m "feat: finalize API conventions and validation"
 git push -u origin feature/03-api-conventions
 ```
 
-Use a PR to main; record actual PR number and CI outcomes. After verified merge, fetch main and record actual feature/merge hashes in the living project state; use a separate reviewed documentation follow-up. Do not guess hashes or mark an unmerged PR as merged.
+Part 03 has since been merged through PR #21; the actual feature and merge hashes and reported CI outcome are recorded above.

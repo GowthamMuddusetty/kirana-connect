@@ -1,12 +1,15 @@
 # KiranaConnect — Project State
 
-Last updated: 2026-12-19
-Current milestone: Part 03 — Finish API conventions and fix functional errors.
+Last updated: 2026-12-20
+Current milestone: Part 04 — Automated authentication and session tests.
 Roadmap: V3.0, with PostgreSQL scope corrections.
-Working branch: `feature/03-api-conventions` (developer-confirmed creation; recheck current branch/HEAD). Starting main HEAD: `e9f320b`, synchronized at the start of Part 03.
+Working branch: `main` at Part 03 merge commit `61a1682`; local origin/main matched when checked. Part 03 started from main HEAD `e9f320b`.
 Part 01: Completed and merged via PR #18.
 Part 02: Completed for progression with documented limitations.
-Part 03: implementation and acceptance testing complete; final Git review, commit, PR, CI and merge remain pending.
+Part 03: Completed and merged via PR #21.
+Part 03 feature commit: `6211a00`.
+Part 03 merge commit: `61a1682`.
+Part 03 CI checks: All 6 passed (developer-reported).
 Part 02 pull request: #20 (Merged).
 Part 02 feature commit: `5b23efb`.
 Part 02 merge commit: `1118b06`.
@@ -77,7 +80,7 @@ The learning goal is to build a production-oriented full-stack application while
 - See [Part 01 baseline report](features/01-baseline.md).
 - See [OpenAPI and Swagger feature report](features/openapi-swagger.md).
 
-### Part 03 API conventions (local implementation)
+### Part 03 API conventions (completed and merged)
 
 - [x] Byte-aware 72-byte password bound, trim/lowercase normalization, strict JSON decoding and PATCH/UUID regression tests.
 - [x] Server-generated Request IDs, scoped error logs and CORS exposure.
@@ -85,7 +88,7 @@ The learning goal is to build a production-oriented full-stack application while
 - [x] Duplicate email/phone 409; unchanged profile PATCH verified on real PostgreSQL; matched-row repository tests pass.
 - [x] OpenAPI request/response conventions, all 11 route matches and response header tests.
 - [x] Future page/page_size and HTTP 429 conventions defined, not implemented.
-- [x] Isolated PostgreSQL acceptance: all 15 checks passed, including unchanged grocery updates, cross-user ownership, strict JSON and zero price. Final Git review, commit, PR, CI and merge remain pending.
+- [x] Isolated PostgreSQL acceptance: all 15 checks passed, including unchanged grocery updates, cross-user ownership, strict JSON and zero price. Merged via PR #21; all six CI checks passed (developer-reported).
 
 ## 4. Authentication rules to preserve
 
@@ -249,7 +252,7 @@ Part 03 verification: build, uncached Go tests (15 tested packages), vet and uns
 |---|---|---|
 | Part 01 | Baseline verification | Merged via PR #18; closed for progression with isolated DB coverage deferred to Part 02; exact hashes, individual CI outcomes and final staged-review evidence outstanding |
 | Part 02 | Safe migrations and reproducible local environments | Merged via PR #20; six CI checks passed; completed for progression with documented limitations |
-| Part 03 | API conventions and functional errors | Implementation and acceptance testing complete; final Git review, commit, PR, CI and merge pending |
+| Part 03 | API conventions and functional errors | Completed and merged via PR #21; all six CI checks passed (developer-reported) |
 | Part 04 | Automated auth/session regression tests | Pending: JWT/middleware, real auth DB rollback, deterministic lock contention, ownership and concurrency; repository tests now present |
 | Part 05 | Auth rate limiting | Pending |
 | Part 06 | React foundation and browser auth | Pending; no frontend implemented |
@@ -267,9 +270,9 @@ Recommended (not finalized) business and architecture choices: single responsive
 
 ## 12. Next development step
 
-Current action: review Part 03 changes and Git status, then stage/commit/push and raise a PR only with developer approval. Part 03 CI/merge not confirmed. After merge update this file, roadmap and feature report with actual hashes and check outcomes.
+Current action: begin Part 04 — Automated authentication and session tests. Review the existing authentication implementation and test coverage before making changes.
 
-Next feature after Part 03 acceptance and merge: Part 04 — Automated authentication and session tests. Use its Prompt 1 in ROADMAP.md and attach ROADMAP.md, PROJECT_STATE.md, features/03-api-conventions.md, features/authentication.md, features/openapi-swagger.md, database-schema.md and dependency-map.md. Include Part 02 report and auth ADR if needed for migration/session context. Never attach `.env*` credential files or live tokens.
+Next milestone: Part 04 — Automated authentication and session tests. Use its Prompt 1 in ROADMAP.md and attach ROADMAP.md, PROJECT_STATE.md, features/03-api-conventions.md, features/authentication.md, features/openapi-swagger.md, database-schema.md and dependency-map.md. Include Part 02 report and auth ADR if needed for migration/session context. Never attach `.env*` credential files or live tokens.
 
 ## 13. How to maintain this file
 
