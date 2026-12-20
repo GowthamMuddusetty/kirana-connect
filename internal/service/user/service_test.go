@@ -436,3 +436,415 @@ func TestUpdateUser_Success(t *testing.T) {
 	require.NoError(t, sqlMock.ExpectationsWereMet())
 	mockRepo.AssertExpectations(t)
 }
+
+func newMockUserService(t *testing.T) (*UserService, *MockUserRepository, *mockSessionRepository, *mockRefreshTokenRepository, sqlmock.Sqlmock) {
+	t.Helper()
+	db, sqlMock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	userRepo := new(MockUserRepository)
+	sessionRepo := new(mockSessionRepository)
+	refreshRepo := new(mockRefreshTokenRepository)
+	svc := NewUserService(userRepo, refreshRepo, sessionRepo, infra.NewTransactionManager(db))
+	return svc, userRepo, sessionRepo, refreshRepo, sqlMock
+}
+
+func activeUserWithPassword(t *testing.T, id, email, password string) models.User {
+	t.Helper()
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.MinCost)
+	require.NoError(t, err)
+	return models.User{
+		ID:           id,
+		Email:        email,
+		PasswordHash: string(hash),
+		Status:       models.UserStatusActive,
+	}
+}
+
+func TestLogin_InactiveAccount(t *testing.T) {
+	configureLoginTest(t)
+	svc, userRepo, sessionRepo, refreshRepo, _ := newMockUserService(t)
+
+	u := activeUserWithPassword(t, uuid.NewString(), "inactive@example.com", "ValidPass123!")
+	u.Status = models.UserStatusInactive
+	userRepo.On("GetByEmail", mock.Anything, u.Email).Return(u, nil).Once()
+
+	resp, err := svc.Login(context.Background(), dto.LoginRequest{Email: u.Email, Password: "ValidPass123!"})
+	assert.ErrorIs(t, err, apperrors.ErrAccountInactive)
+	assert.Empty(t, resp.AccessToken)
+	assert.Empty(t, resp.RefreshToken)
+	sessionRepo.AssertNotCalled(t, "Create", mock.Anything, mock.Anything, mock.Anything)
+	refreshRepo.AssertNotCalled(t, "CreateWithTx", mock.Anything, mock.Anything, mock.Anything)
+}
+
+func TestLogin_SessionCreateFailureRollsBackAndReturnsNoTokens(t *testing.T) {
+	configureLoginTest(t)
+	svc, userRepo, sessionRepo, refreshRepo, sqlMock := newMockUserService(t)
+
+	u := activeUserWithPassword(t, uuid.NewString(), "user@example.com", "ValidPass123!")
+	userRepo.On("GetByEmail", mock.Anything, u.Email).Return(u, nil).Once()
+	sqlMock.ExpectBegin()
+	sessionRepo.On("Create", mock.Anything, mock.AnythingOfType("*sql.Tx"), mock.AnythingOfType("models.Session")).
+		Return(fmt.Errorf("session insert failed")).Once()
+	sqlMock.ExpectRollback()
+
+	resp, err := svc.Login(context.Background(), dto.LoginRequest{Email: u.Email, Password: "ValidPass123!"})
+	require.Error(t, err)
+	assert.Empty(t, resp.AccessToken)
+	assert.Empty(t, resp.RefreshToken)
+	refreshRepo.AssertNotCalled(t, "CreateWithTx", mock.Anything, mock.Anything, mock.Anything)
+	require.NoError(t, sqlMock.ExpectationsWereMet())
+}
+
+func TestLogin_RefreshCreateFailureRollsBackAndReturnsNoTokens(t *testing.T) {
+	configureLoginTest(t)
+	svc, userRepo, sessionRepo, refreshRepo, sqlMock := newMockUserService(t)
+
+	u := activeUserWithPassword(t, uuid.NewString(), "user@example.com", "ValidPass123!")
+	userRepo.On("GetByEmail", mock.Anything, u.Email).Return(u, nil).Once()
+	sqlMock.ExpectBegin()
+	sessionRepo.On("Create", mock.Anything, mock.AnythingOfType("*sql.Tx"), mock.AnythingOfType("models.Session")).
+		Return(nil).Once()
+	refreshRepo.On("CreateWithTx", mock.Anything, mock.AnythingOfType("*sql.Tx"), mock.AnythingOfType("models.RefreshToken")).
+		Return(fmt.Errorf("refresh insert failed")).Once()
+	sqlMock.ExpectRollback()
+
+	resp, err := svc.Login(context.Background(), dto.LoginRequest{Email: u.Email, Password: "ValidPass123!"})
+	require.Error(t, err)
+	assert.Empty(t, resp.AccessToken)
+	assert.Empty(t, resp.RefreshToken)
+	require.NoError(t, sqlMock.ExpectationsWereMet())
+}
+
+func TestLogin_CommitFailureReturnsNoTokens(t *testing.T) {
+	configureLoginTest(t)
+	svc, userRepo, sessionRepo, refreshRepo, sqlMock := newMockUserService(t)
+
+	u := activeUserWithPassword(t, uuid.NewString(), "user@example.com", "ValidPass123!")
+	userRepo.On("GetByEmail", mock.Anything, u.Email).Return(u, nil).Once()
+	sqlMock.ExpectBegin()
+	sessionRepo.On("Create", mock.Anything, mock.AnythingOfType("*sql.Tx"), mock.AnythingOfType("models.Session")).
+		Return(nil).Once()
+	refreshRepo.On("CreateWithTx", mock.Anything, mock.AnythingOfType("*sql.Tx"), mock.AnythingOfType("models.RefreshToken")).
+		Return(nil).Once()
+	sqlMock.ExpectCommit().WillReturnError(fmt.Errorf("commit failed"))
+
+	resp, err := svc.Login(context.Background(), dto.LoginRequest{Email: u.Email, Password: "ValidPass123!"})
+	require.Error(t, err)
+	assert.Empty(t, resp.AccessToken)
+	assert.Empty(t, resp.RefreshToken)
+	require.NoError(t, sqlMock.ExpectationsWereMet())
+}
+
+func TestRefresh_SuccessAndCapsExpiryAtSession(t *testing.T) {
+	configureLoginTest(t)
+	svc, userRepo, sessionRepo, refreshRepo, sqlMock := newMockUserService(t)
+
+	userID := uuid.NewString()
+	sessionID := uuid.NewString()
+	rawRefresh := "old-refresh-token"
+	oldHash := jwt.HashRefreshToken(rawRefresh)
+	sessionExpiresAt := time.Now().Add(2 * time.Hour).Truncate(time.Second)
+
+	refreshRepo.On("GetByHash", mock.Anything, oldHash).Return(models.RefreshToken{
+		UserID: userID, SessionID: sessionID, TokenHash: oldHash,
+		ExpiresAt: time.Now().Add(time.Hour),
+	}, nil).Once()
+	userRepo.On("GetById", mock.Anything, userID).Return(models.User{
+		ID: userID, Email: "user@example.com", Status: models.UserStatusActive,
+	}, nil).Once()
+
+	sqlMock.ExpectBegin()
+	sessionRepo.On("GetByIDForUpdate", mock.Anything, mock.AnythingOfType("*sql.Tx"), sessionID).Return(models.Session{
+		ID: sessionID, UserID: userID, ExpiresAt: sessionExpiresAt,
+	}, nil).Once()
+	refreshRepo.On("RevokeForRotation", mock.Anything, mock.AnythingOfType("*sql.Tx"), oldHash).Return(true, nil).Once()
+	refreshRepo.On("CreateWithTx", mock.Anything, mock.AnythingOfType("*sql.Tx"), mock.MatchedBy(func(tok models.RefreshToken) bool {
+		return tok.UserID == userID &&
+			tok.SessionID == sessionID &&
+			tok.TokenHash != oldHash &&
+			tok.ExpiresAt.Equal(sessionExpiresAt)
+	})).Return(nil).Once()
+	sqlMock.ExpectCommit()
+
+	resp, err := svc.Refresh(context.Background(), dto.RefreshTokenRequest{RefreshToken: rawRefresh})
+	require.NoError(t, err)
+	assert.NotEmpty(t, resp.AccessToken)
+	assert.NotEmpty(t, resp.RefreshToken)
+	assert.NotEqual(t, rawRefresh, resp.RefreshToken)
+	require.NoError(t, sqlMock.ExpectationsWereMet())
+}
+
+func TestRefresh_UnknownToken(t *testing.T) {
+	configureLoginTest(t)
+	svc, _, _, refreshRepo, _ := newMockUserService(t)
+
+	raw := "unknown-token"
+	refreshRepo.On("GetByHash", mock.Anything, jwt.HashRefreshToken(raw)).
+		Return(models.RefreshToken{}, sql.ErrNoRows).Once()
+
+	resp, err := svc.Refresh(context.Background(), dto.RefreshTokenRequest{RefreshToken: raw})
+	assert.ErrorIs(t, err, apperrors.ErrInvalidRefreshToken)
+	assert.Empty(t, resp.AccessToken)
+	assert.Empty(t, resp.RefreshToken)
+}
+
+func TestRefresh_ExpiredTokenDoesNotRevokeSession(t *testing.T) {
+	configureLoginTest(t)
+	svc, _, sessionRepo, refreshRepo, _ := newMockUserService(t)
+
+	raw := "expired-token"
+	hash := jwt.HashRefreshToken(raw)
+	refreshRepo.On("GetByHash", mock.Anything, hash).Return(models.RefreshToken{
+		UserID: uuid.NewString(), SessionID: uuid.NewString(), TokenHash: hash,
+		ExpiresAt: time.Now().Add(-time.Minute),
+	}, nil).Once()
+
+	_, err := svc.Refresh(context.Background(), dto.RefreshTokenRequest{RefreshToken: raw})
+	assert.ErrorIs(t, err, apperrors.ErrInvalidRefreshToken)
+	sessionRepo.AssertNotCalled(t, "Revoke", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+	refreshRepo.AssertNotCalled(t, "RevokeSessionWithTx", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+}
+
+func TestRefresh_RevokedForLogoutDoesNotCompromiseSession(t *testing.T) {
+	configureLoginTest(t)
+	svc, _, sessionRepo, refreshRepo, _ := newMockUserService(t)
+
+	raw := "logged-out-token"
+	hash := jwt.HashRefreshToken(raw)
+	revokedAt := time.Now().Add(-time.Minute)
+	reason := models.RevocationReasonLogout
+
+	refreshRepo.On("GetByHash", mock.Anything, hash).Return(models.RefreshToken{
+		UserID: uuid.NewString(), SessionID: uuid.NewString(), TokenHash: hash,
+		ExpiresAt: time.Now().Add(time.Hour), RevokedAt: &revokedAt, RevocationReason: &reason,
+	}, nil).Once()
+
+	_, err := svc.Refresh(context.Background(), dto.RefreshTokenRequest{RefreshToken: raw})
+	assert.ErrorIs(t, err, apperrors.ErrInvalidRefreshToken)
+	sessionRepo.AssertNotCalled(t, "Revoke", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+	refreshRepo.AssertNotCalled(t, "RevokeSessionWithTx", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+}
+
+func TestRefresh_RevokedForRotationTriggersCompromise(t *testing.T) {
+	configureLoginTest(t)
+	svc, _, sessionRepo, refreshRepo, sqlMock := newMockUserService(t)
+
+	sessionID := uuid.NewString()
+	userID := uuid.NewString()
+	raw := "rotated-token"
+	hash := jwt.HashRefreshToken(raw)
+	revokedAt := time.Now().Add(-time.Minute)
+	reason := models.RevocationReasonRotation
+
+	refreshRepo.On("GetByHash", mock.Anything, hash).Return(models.RefreshToken{
+		UserID: userID, SessionID: sessionID, TokenHash: hash,
+		ExpiresAt: time.Now().Add(time.Hour), RevokedAt: &revokedAt, RevocationReason: &reason,
+	}, nil).Once()
+
+	sqlMock.ExpectBegin()
+	sessionRepo.On("GetByIDForUpdate", mock.Anything, mock.AnythingOfType("*sql.Tx"), sessionID).
+		Return(models.Session{ID: sessionID, UserID: userID}, nil).Once()
+	sessionRepo.On("Revoke", mock.Anything, mock.AnythingOfType("*sql.Tx"), sessionID, models.SessionRevocationReasonCompromised).
+		Return(nil).Once()
+	refreshRepo.On("RevokeSessionWithTx", mock.Anything, mock.AnythingOfType("*sql.Tx"), sessionID, models.RevocationReasonCompromised).
+		Return(nil).Once()
+	sqlMock.ExpectCommit()
+
+	_, err := svc.Refresh(context.Background(), dto.RefreshTokenRequest{RefreshToken: raw})
+	assert.ErrorIs(t, err, apperrors.ErrInvalidRefreshToken)
+	require.NoError(t, sqlMock.ExpectationsWereMet())
+}
+
+func TestRefresh_InactiveUser(t *testing.T) {
+	configureLoginTest(t)
+	svc, userRepo, sessionRepo, refreshRepo, _ := newMockUserService(t)
+
+	userID := uuid.NewString()
+	raw := "active-token-inactive-user"
+	hash := jwt.HashRefreshToken(raw)
+
+	refreshRepo.On("GetByHash", mock.Anything, hash).Return(models.RefreshToken{
+		UserID: userID, SessionID: uuid.NewString(), TokenHash: hash,
+		ExpiresAt: time.Now().Add(time.Hour),
+	}, nil).Once()
+	userRepo.On("GetById", mock.Anything, userID).Return(models.User{
+		ID: userID, Status: models.UserStatusInactive,
+	}, nil).Once()
+
+	_, err := svc.Refresh(context.Background(), dto.RefreshTokenRequest{RefreshToken: raw})
+	assert.ErrorIs(t, err, apperrors.ErrInvalidRefreshToken)
+	sessionRepo.AssertNotCalled(t, "GetByIDForUpdate", mock.Anything, mock.Anything, mock.Anything)
+}
+
+func TestRefresh_InvalidSessionStatesRejected(t *testing.T) {
+	revokedAt := time.Now().Add(-time.Minute)
+	cases := []struct {
+		name    string
+		session func(sessionID, userID string) models.Session
+	}{
+		{
+			name: "wrong owner",
+			session: func(sessionID, _ string) models.Session {
+				return models.Session{ID: sessionID, UserID: uuid.NewString(), ExpiresAt: time.Now().Add(time.Hour)}
+			},
+		},
+		{
+			name: "revoked session",
+			session: func(sessionID, userID string) models.Session {
+				return models.Session{ID: sessionID, UserID: userID, ExpiresAt: time.Now().Add(time.Hour), RevokedAt: &revokedAt}
+			},
+		},
+		{
+			name: "expired session",
+			session: func(sessionID, userID string) models.Session {
+				return models.Session{ID: sessionID, UserID: userID, ExpiresAt: time.Now().Add(-time.Second)}
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			configureLoginTest(t)
+			svc, userRepo, sessionRepo, refreshRepo, sqlMock := newMockUserService(t)
+
+			userID := uuid.NewString()
+			sessionID := uuid.NewString()
+			raw := "refresh-token"
+			hash := jwt.HashRefreshToken(raw)
+			activeToken := models.RefreshToken{
+				UserID: userID, SessionID: sessionID, TokenHash: hash, ExpiresAt: time.Now().Add(time.Hour),
+			}
+
+			refreshRepo.On("GetByHash", mock.Anything, hash).Return(activeToken, nil).Twice()
+			userRepo.On("GetById", mock.Anything, userID).Return(models.User{
+				ID: userID, Email: "u@example.com", Status: models.UserStatusActive,
+			}, nil).Once()
+
+			sqlMock.ExpectBegin()
+			sessionRepo.On("GetByIDForUpdate", mock.Anything, mock.AnythingOfType("*sql.Tx"), sessionID).
+				Return(tc.session(sessionID, userID), nil).Once()
+			sqlMock.ExpectRollback()
+
+			_, err := svc.Refresh(context.Background(), dto.RefreshTokenRequest{RefreshToken: raw})
+			assert.ErrorIs(t, err, apperrors.ErrInvalidRefreshToken)
+			refreshRepo.AssertNotCalled(t, "CreateWithTx", mock.Anything, mock.Anything, mock.Anything)
+			require.NoError(t, sqlMock.ExpectationsWereMet())
+		})
+	}
+}
+
+func TestRefresh_RevokeForRotationFalseRechecksAndCompromises(t *testing.T) {
+	configureLoginTest(t)
+	svc, userRepo, sessionRepo, refreshRepo, sqlMock := newMockUserService(t)
+
+	userID := uuid.NewString()
+	sessionID := uuid.NewString()
+	raw := "raced-token"
+	hash := jwt.HashRefreshToken(raw)
+	revokedAt := time.Now().Add(-time.Second)
+	reason := models.RevocationReasonRotation
+
+	refreshRepo.On("GetByHash", mock.Anything, hash).Return(models.RefreshToken{
+		UserID: userID, SessionID: sessionID, TokenHash: hash, ExpiresAt: time.Now().Add(time.Hour),
+	}, nil).Once()
+	userRepo.On("GetById", mock.Anything, userID).Return(models.User{
+		ID: userID, Email: "u@example.com", Status: models.UserStatusActive,
+	}, nil).Once()
+
+	sqlMock.ExpectBegin()
+	sessionRepo.On("GetByIDForUpdate", mock.Anything, mock.AnythingOfType("*sql.Tx"), sessionID).
+		Return(models.Session{ID: sessionID, UserID: userID, ExpiresAt: time.Now().Add(time.Hour)}, nil).Once()
+	refreshRepo.On("RevokeForRotation", mock.Anything, mock.AnythingOfType("*sql.Tx"), hash).Return(false, nil).Once()
+	sqlMock.ExpectRollback()
+
+	refreshRepo.On("GetByHash", mock.Anything, hash).Return(models.RefreshToken{
+		UserID: userID, SessionID: sessionID, TokenHash: hash,
+		ExpiresAt: time.Now().Add(time.Hour), RevokedAt: &revokedAt, RevocationReason: &reason,
+	}, nil).Once()
+
+	sqlMock.ExpectBegin()
+	sessionRepo.On("GetByIDForUpdate", mock.Anything, mock.AnythingOfType("*sql.Tx"), sessionID).
+		Return(models.Session{ID: sessionID, UserID: userID, ExpiresAt: time.Now().Add(time.Hour)}, nil).Once()
+	sessionRepo.On("Revoke", mock.Anything, mock.AnythingOfType("*sql.Tx"), sessionID, models.SessionRevocationReasonCompromised).
+		Return(nil).Once()
+	refreshRepo.On("RevokeSessionWithTx", mock.Anything, mock.AnythingOfType("*sql.Tx"), sessionID, models.RevocationReasonCompromised).
+		Return(nil).Once()
+	sqlMock.ExpectCommit()
+
+	_, err := svc.Refresh(context.Background(), dto.RefreshTokenRequest{RefreshToken: raw})
+	assert.ErrorIs(t, err, apperrors.ErrInvalidRefreshToken)
+	require.NoError(t, sqlMock.ExpectationsWereMet())
+}
+
+func TestRefresh_CreateReplacementFailureRollsBack(t *testing.T) {
+	configureLoginTest(t)
+	svc, userRepo, sessionRepo, refreshRepo, sqlMock := newMockUserService(t)
+
+	userID := uuid.NewString()
+	sessionID := uuid.NewString()
+	raw := "refresh-token"
+	hash := jwt.HashRefreshToken(raw)
+
+	refreshRepo.On("GetByHash", mock.Anything, hash).Return(models.RefreshToken{
+		UserID: userID, SessionID: sessionID, TokenHash: hash, ExpiresAt: time.Now().Add(time.Hour),
+	}, nil).Once()
+	userRepo.On("GetById", mock.Anything, userID).Return(models.User{
+		ID: userID, Email: "u@example.com", Status: models.UserStatusActive,
+	}, nil).Once()
+
+	sqlMock.ExpectBegin()
+	sessionRepo.On("GetByIDForUpdate", mock.Anything, mock.AnythingOfType("*sql.Tx"), sessionID).
+		Return(models.Session{ID: sessionID, UserID: userID, ExpiresAt: time.Now().Add(time.Hour)}, nil).Once()
+	refreshRepo.On("RevokeForRotation", mock.Anything, mock.AnythingOfType("*sql.Tx"), hash).Return(true, nil).Once()
+	refreshRepo.On("CreateWithTx", mock.Anything, mock.AnythingOfType("*sql.Tx"), mock.AnythingOfType("models.RefreshToken")).
+		Return(fmt.Errorf("insert failed")).Once()
+	sqlMock.ExpectRollback()
+
+	resp, err := svc.Refresh(context.Background(), dto.RefreshTokenRequest{RefreshToken: raw})
+	require.Error(t, err)
+	assert.Empty(t, resp.AccessToken)
+	assert.Empty(t, resp.RefreshToken)
+	require.NoError(t, sqlMock.ExpectationsWereMet())
+}
+
+func TestLogout_UnknownTokenIsIdempotent(t *testing.T) {
+	configureLoginTest(t)
+	svc, _, sessionRepo, refreshRepo, _ := newMockUserService(t)
+
+	raw := "missing-token"
+	refreshRepo.On("GetByHash", mock.Anything, jwt.HashRefreshToken(raw)).
+		Return(models.RefreshToken{}, sql.ErrNoRows).Once()
+
+	err := svc.Logout(context.Background(), dto.LogoutRequest{RefreshToken: raw})
+	require.NoError(t, err)
+	sessionRepo.AssertNotCalled(t, "GetByIDForUpdate", mock.Anything, mock.Anything, mock.Anything)
+}
+
+func TestLogout_RevokesSessionAndTokens(t *testing.T) {
+	configureLoginTest(t)
+	svc, _, sessionRepo, refreshRepo, sqlMock := newMockUserService(t)
+
+	userID := uuid.NewString()
+	sessionID := uuid.NewString()
+	raw := "active-refresh"
+	hash := jwt.HashRefreshToken(raw)
+
+	refreshRepo.On("GetByHash", mock.Anything, hash).Return(models.RefreshToken{
+		UserID: userID, SessionID: sessionID, TokenHash: hash, ExpiresAt: time.Now().Add(time.Hour),
+	}, nil).Once()
+
+	sqlMock.ExpectBegin()
+	sessionRepo.On("GetByIDForUpdate", mock.Anything, mock.AnythingOfType("*sql.Tx"), sessionID).
+		Return(models.Session{ID: sessionID, UserID: userID}, nil).Once()
+	sessionRepo.On("Revoke", mock.Anything, mock.AnythingOfType("*sql.Tx"), sessionID, models.SessionRevocationReasonLogout).
+		Return(nil).Once()
+	refreshRepo.On("RevokeSessionWithTx", mock.Anything, mock.AnythingOfType("*sql.Tx"), sessionID, models.RevocationReasonLogout).
+		Return(nil).Once()
+	sqlMock.ExpectCommit()
+
+	err := svc.Logout(context.Background(), dto.LogoutRequest{RefreshToken: raw})
+	require.NoError(t, err)
+	require.NoError(t, sqlMock.ExpectationsWereMet())
+}
