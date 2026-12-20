@@ -1,9 +1,9 @@
 # KiranaConnect — Authentication and Session Management
 
-Last updated: 2026-12-12
+Last updated: 2026-12-19
 Status: Core implementation completed; manual functional tests passed as reported.
-Roadmap: [ROADMAP.md](../ROADMAP.md) Â· [PROJECT_STATE.md](../PROJECT_STATE.md)
-Git commit / PR: Confirm from the repository before updating this record.
+Roadmap: [ROADMAP.md](../ROADMAP.md) · [PROJECT_STATE.md](../PROJECT_STATE.md)
+Git commit / PR: Part 02 merged via PR #20; Part 03 commit/PR/merge not confirmed.
 
 ## 1. Purpose
 
@@ -142,7 +142,7 @@ Expected: `201 Created`.
 
 Invalid request bodies return `400 Bad Request`.
 
-Duplicate email or phone currently returns `500 Internal Server Error`. This is a known issue planned for correction to `409 Conflict` in Part 03.
+Duplicate email or phone returns `409 Conflict` with `CONFLICT`. Registration and login reject passwords above 72 UTF-8 bytes; registration requires at least 8 characters. Normalize names and phone numbers by trimming and email by trimming/lowercasing. Passwords and tokens are unchanged. Invalid JSON, unknown fields and trailing JSON return 400.
 
 ### Login — POST /auth/login
 
@@ -307,8 +307,8 @@ Use a disposable test database and never share real tokens in logs, screenshots 
 
 ## 10. Pending improvements before public release
 
-- [ ] Add dedicated middleware, JWT and service/handler auth regression tests. Session/refresh repository tests now pass.
-- [ ] Test login failures at session insert, refresh insert and transaction commit: no tokens should be returned.
+- [ ] Add full authentication middleware, JWT and service/handler session regression tests in Part 04. Session/refresh repository tests pass; Part 03 adds request ID middleware tests (not comprehensive auth tests).
+- [ ] Test actual login failures at session insert, refresh insert and transaction commit: no tokens should be returned. Part 03 handler generic-500 coverage passed; real auth rollback remains pending.
 - [ ] Prove actual database lock contention with coordinated transactions; test concurrent refresh/logout and reuse revocation failure.
 - [ ] Add rate limiting for login, register and refresh.
 - [ ] Implement RBAC and resource-level authorization (customers, vendors, administrators and staff).
@@ -347,3 +347,7 @@ For a new ChatGPT conversation, provide this file, `../PROJECT_STATE.md`, `../RO
 ## Part 02 PostgreSQL verification (2026-12-12)
 
 Core registration, login, profile, refresh rotation, reuse rejection, compromised-session access rejection and logout were exercised locally. Logout-specific immediate access invalidation remains inconclusive; refresh after logout not reported. Session and refresh repository tests pass; deterministic auth concurrency, real rollback and JWT/middleware suites remain pending. See [Part 02 report](02-safe-migrations.md). Historical MySQL tests above remain historical.
+
+## Part 03 update (2026-12-19)
+
+Strict JSON, input normalization, password byte-limit and generic 500 handler tests passed. Duplicate registration email and phone returned 409 on isolated PostgreSQL; duplicate email profile PATCH returned 409 and duplicate phone CONFLICT body was observed (handler test confirms 409). Unchanged profile update returned 200. Request ID header and scoped logging are implemented and tested. Rate-limiting contract is reserved for Part 05; no limiter is active. No session workflow redesign, migration or frontend implementation. For evidence limits and next steps see [Part 03 report](03-api-conventions.md).

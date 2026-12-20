@@ -15,7 +15,7 @@ In [cmd/server/main.go](../cmd/server/main.go), the application:
 1. Loads settings from the environment and, if present, `.env.local`. It checks that the JWT secret is at least 32 characters.
 2. Opens and pings the configured PostgreSQL database, and sets connection-pool limits. If the connection fails, startup returns.
 3. Runs the SQL migrations found under `internal/migrations`, validating checksums/history and applying each pending migration with its tracking row in one transaction under an advisory lock.
-4. Creates the Gin router, applies CORS and registers Swagger routes only when enabled.
+4. Creates the Gin router, registers RequestIDMiddleware before CORS and application routes, applies CORS (exposes X-Request-ID) and registers Swagger routes only when enabled.
 5. Creates the user, grocery, refresh-token and session repositories, plus a transaction manager, using the shared database connection.
 6. Passes repositories and the transaction manager to services, then passes services to handlers.
 7. Registers routes and starts the HTTP server on the configured application port.
@@ -27,9 +27,11 @@ Arrows show which component calls or uses another component. The public and prot
 
 ```mermaid
 flowchart TD
-    Client["HTTP client"] --> Router["Gin router and CORS"]
-    Router --> Public["Public auth routes"]
-    Router --> Protected["Protected user and grocery routes"]
+    Client["HTTP client"] --> Router["Gin router"]
+    Router --> RequestID["Request ID middleware"]
+    RequestID --> CORS["CORS"]
+    CORS --> Public["Public auth routes"]
+    CORS --> Protected["Protected user and grocery routes"]
     Protected --> Auth["Authentication middleware"]
     Public --> UserHandler["User handler"]
     Auth --> UserHandler
@@ -63,15 +65,16 @@ Startup also connects configuration, migrations and the optional Swagger UI. The
 |---|---|
 | [Routes](../internal/handler/routes.go) | Connect HTTP methods and paths to handlers. `/auth/register`, `/auth/login`, `/auth/refresh` and `/auth/logout` are public. `/users/me` and `/groceries` routes use authentication middleware. |
 | [Middleware](../internal/middleware/auth.go) | Check the access token, session and user before a protected handler runs. It puts the user ID and email in the Gin context. |
-| [Handlers](../internal/handler/) | Read and validate requests, call services, and convert results or errors into HTTP responses. Grocery handlers use the authenticated user ID. |
-| [DTOs](../internal/dto/) | Define request and response fields and validation rules, such as required fields and length limits. |
+| [Request ID middleware](../internal/middleware/request_id.go) and [logger](../pkg/logger/request.go) | Generate server UUIDs, expose X-Request-ID and attach request IDs to scoped error logs. |
+| [Handlers](../internal/handler/) | Decode strict JSON, normalize then validate, call services and convert results or errors into HTTP responses. Grocery handlers use the authenticated user ID. |
+| [DTOs](../internal/dto/) | Define request and response fields, normalization and validation, including the 72-byte bcrypt bound. |
 | [Services](../internal/service/) | Coordinate application operations. The user service handles registration, login, refresh and logout. The grocery service handles personal grocery operations. |
 | [Repositories](../internal/repo/) | Run SQL for users, groceries, sessions and refresh tokens. Grocery queries include the user ID for ownership. |
 | [Models](../internal/models/) | Hold application data such as users, grocery items, sessions and refresh tokens. |
 | [Responses and errors](../internal/response/) | Format success and error JSON. [Application errors](../internal/apperrors/) provide error values and codes used by handlers and middleware. |
 | [JWT helpers](../pkg/jwt/) | Generate and validate access tokens, and generate and hash refresh tokens. |
 
-A normal protected grocery request travels through the router, authentication middleware, grocery handler, grocery service and grocery repository. The repository queries PostgreSQL, and the handler sends the response. Authentication middleware also queries the session and user repositories before the handler.
+A normal protected grocery request travels through the router, request ID and CORS middleware, authentication middleware, grocery handler, grocery service and grocery repository. The repository queries PostgreSQL, and the handler sends the response. Authentication middleware also queries the session and user repositories before the handler.
 
 ## Dependency injection and transactions
 
@@ -86,7 +89,7 @@ User registration and update, plus grocery creation, update and removal, also us
 - [Configuration](../internal/config/config.go) loads environment values and optionally `.env.local`: application port, database connection settings, JWT settings, session lifetime and the Swagger flag. No actual secret values are recorded here.
 - [Database setup](../internal/database/database.go) uses Go's `database/sql` with the pgx stdlib driver and a shared connection pool.
 - [Migrations](../migrations/migration.go) read the numbered `.up.sql` files and validate and track applied versions and SHA-256 checksums under a session advisory lock.
-- [Docker Compose](../docker-compose.yaml) defines an app container and a PostgreSQL 17 container with a named data volume, localhost DB port, readiness healthcheck and `.env.docker`.
+- [Docker Compose](../docker-compose.yaml) defines an app container and a PostgreSQL 17 container with a named data volume, localhost DB port, readiness healthcheck, IST SQL display configuration and `.env.docker`.
 - [Swagger UI](../internal/swaggerui/swagger.go) serves the embedded [OpenAPI document](../api/swagger.yaml) only when `SWAGGER_ENABLED=true`.
 
 ## Authentication request flow
@@ -103,7 +106,7 @@ See [authentication.md](features/authentication.md) for the existing feature not
 
 These are observations about the current code, not implemented changes:
 
-- **Grocery lookup:** Explicit columns, native UUIDs and owner filters; live PostgreSQL CRUD and cross-user read verified. More negative cases remain in Parts 03–04.
+- **Grocery lookup:** Explicit columns, native UUIDs and owner filters. All 15 isolated PostgreSQL acceptance checks passed: unchanged grocery updates returned HTTP 200, and cross-user GET, PATCH and DELETE returned HTTP 404. The owner retrieved the original values afterward, verifying ownership and data integrity. See [Part 03 report](features/03-api-conventions.md).
 - **Migrations:** Safe transactional runner and recovery tested; fresh-only PostgreSQL transition. See [Part 02](features/02-safe-migrations.md) for limitations.
 
 - **Database load:** each protected request reads both the session and user. Measure the cost as traffic grows while preserving immediate session checks.

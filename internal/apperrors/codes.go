@@ -13,4 +13,5 @@ const (
 	CodeGroceryNotFound    = "GROCERY_NOT_FOUND"
 	CodeConflict           = "CONFLICT"
 	CodeInternalError      = "INTERNAL_SERVER_ERROR"
+	CodeRateLimited        = "RATE_LIMITED"
 )

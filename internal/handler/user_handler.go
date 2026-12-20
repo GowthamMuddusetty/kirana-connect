@@ -23,7 +23,7 @@ func NewUserHandler(service user_service.UserServiceInterface) *UserHandler {
 func (h *UserHandler) Login(c *gin.Context) {
 	var req dto.LoginRequest
 
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := bindAndValidateJSON(c, &req); err != nil {
 		respondWithBindingError(c, err)
 		return
 	}
@@ -40,7 +40,7 @@ func (h *UserHandler) Login(c *gin.Context) {
 				apperrors.CodeAccountInactive, "your account is inactive")
 
 		default:
-			logger.Logger.Errorf("failed to login: %v", err)
+			logger.WithRequest(c).Errorf("failed to login: %v", err)
 			respondWithInternalServerError(c)
 		}
 		return
@@ -52,7 +52,7 @@ func (h *UserHandler) Login(c *gin.Context) {
 func (h *UserHandler) Register(c *gin.Context) {
 	var req dto.CreateUserRequest
 
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := bindAndValidateJSON(c, &req); err != nil {
 		respondWithBindingError(c, err)
 		return
 	}
@@ -68,7 +68,7 @@ func (h *UserHandler) Register(c *gin.Context) {
 				apperrors.CodeConflict, "phone number already exists")
 
 		default:
-			logger.Logger.Errorf("failed to register user: %v", err)
+			logger.WithRequest(c).Errorf("failed to register user: %v", err)
 			respondWithInternalServerError(c)
 		}
 
@@ -82,7 +82,7 @@ func (h *UserHandler) Register(c *gin.Context) {
 func (h *UserHandler) GetAllUsers(c *gin.Context) {
 	users, err := h.service.GetAllUsers(c.Request.Context())
 	if err != nil {
-		logger.Logger.Errorf("failed to get users: %v", err)
+		logger.WithRequest(c).Errorf("failed to get users: %v", err)
 		respondWithInternalServerError(c)
 		return
 	}
@@ -110,7 +110,7 @@ func (h *UserHandler) GetUserByID(c *gin.Context) {
 			return
 		}
 
-		logger.Logger.Errorf("failed to get user: %v", err)
+		logger.WithRequest(c).Errorf("failed to get user: %v", err)
 		respondWithInternalServerError(c)
 		return
 	}
@@ -127,7 +127,7 @@ func (h *UserHandler) UpdateUser(c *gin.Context) {
 	}
 
 	var req dto.UpdateUserRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := bindAndValidateJSON(c, &req); err != nil {
 		respondWithBindingError(c, err)
 		return
 	}
@@ -152,7 +152,7 @@ func (h *UserHandler) UpdateUser(c *gin.Context) {
 				apperrors.CodeUserNotFound, "user not found")
 
 		default:
-			logger.Logger.Errorf("failed to update user: %v", err)
+			logger.WithRequest(c).Errorf("failed to update user: %v", err)
 			respondWithInternalServerError(c)
 		}
 
@@ -165,7 +165,7 @@ func (h *UserHandler) UpdateUser(c *gin.Context) {
 func (h *UserHandler) Refresh(c *gin.Context) {
 	var req dto.RefreshTokenRequest
 
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := bindAndValidateJSON(c, &req); err != nil {
 		respondWithBindingError(c, err)
 		return
 	}
@@ -179,7 +179,7 @@ func (h *UserHandler) Refresh(c *gin.Context) {
 			return
 		}
 
-		logger.Logger.Errorf("failed to refresh token: %v", err)
+		logger.WithRequest(c).Errorf("failed to refresh token: %v", err)
 		respondWithInternalServerError(c)
 		return
 	}
@@ -190,13 +190,13 @@ func (h *UserHandler) Refresh(c *gin.Context) {
 func (h *UserHandler) Logout(c *gin.Context) {
 	var req dto.LogoutRequest
 
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := bindAndValidateJSON(c, &req); err != nil {
 		respondWithBindingError(c, err)
 		return
 	}
 
 	if err := h.service.Logout(c.Request.Context(), req); err != nil {
-		logger.Logger.Errorf("failed to logout: %v", err)
+		logger.WithRequest(c).Errorf("failed to logout: %v", err)
 		respondWithInternalServerError(c)
 		return
 	}

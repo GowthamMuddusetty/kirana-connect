@@ -16,6 +16,7 @@ import (
 	"github.com/GowthamMuddusetty/kirana-connect/internal/database"
 	"github.com/GowthamMuddusetty/kirana-connect/internal/handler"
 	"github.com/GowthamMuddusetty/kirana-connect/internal/infra"
+	"github.com/GowthamMuddusetty/kirana-connect/internal/middleware"
 	grocerylist "github.com/GowthamMuddusetty/kirana-connect/internal/repo/grocery_list"
 	refreshtokenrepo "github.com/GowthamMuddusetty/kirana-connect/internal/repo/refresh_token"
 	sessionrepo "github.com/GowthamMuddusetty/kirana-connect/internal/repo/session"
@@ -68,6 +69,8 @@ func run() (runErr error) {
 
 	// Initialize the HTTP router.
 	router := gin.Default()
+
+	router.Use(middleware.RequestIDMiddleware())
 
 	// Configure CORS and Swagger.
 	cors.ApplyCORS(router)

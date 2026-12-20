@@ -84,7 +84,7 @@ func groceryTestRows(item models.GroceryItem) *sqlmock.Rows {
 			item.ItemName,
 			item.Quantity,
 			item.Category,
-			item.AddedDate,
+			item.AddedDate.In(time.FixedZone("IST", 19800)),
 			item.Price,
 			item.UserID,
 		)
@@ -119,7 +119,7 @@ func TestGroceryRepository_Create(t *testing.T) {
 			).
 			WillReturnRows(
 				sqlmock.NewRows([]string{"id", "added_date"}).
-					AddRow(item.ID, item.AddedDate),
+					AddRow(item.ID, item.AddedDate.In(time.FixedZone("IST", 19800))),
 			).
 			RowsWillBeClosed()
 
@@ -435,6 +435,31 @@ func TestGroceryRepository_Update(t *testing.T) {
 		require.NoError(t, tx.Rollback())
 
 		require.ErrorContains(t, err, "no valid fields to update")
+	})
+
+	t.Run("Update unchanged value", func(t *testing.T) {
+		repo, mock := setupGroceryRepositoryTest(t)
+		tx := beginGroceryTestTransaction(t, repo.DB, mock)
+
+		query := `UPDATE grocery_list SET price = $1
+              WHERE id = $2 AND user_id = $3`
+
+		mock.ExpectExec(query).
+			WithArgs(item.Price, item.ID, item.UserID).
+			WillReturnResult(sqlmock.NewResult(0, 1))
+
+		err := repo.Update(
+			context.Background(),
+			item.ID,
+			item.UserID,
+			dto.UpdateGroceryRequest{Price: &item.Price},
+			tx,
+		)
+
+		require.NoError(t, err)
+
+		mock.ExpectCommit()
+		require.NoError(t, tx.Commit())
 	})
 
 	tests := []struct {

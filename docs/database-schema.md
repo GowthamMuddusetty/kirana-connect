@@ -19,7 +19,7 @@ UUIDs can be queried directly without binary conversion functions.
 All foreign keys use `ON DELETE RESTRICT`, which prevents deleting
 parent records while dependent records exist.
 
-Timestamps use `TIMESTAMPTZ` to represent timezone-aware timestamps.
+Timestamps use `TIMESTAMPTZ` to represent absolute instants; display depends on session timezone. Part 03 configures local PostgreSQL SQL display to Asia/Kolkata and returns grocery timestamps from the API in UTC (RFC 3339). This does not change stored instants or column types.
 
 Status and revocation reason fields use VARCHAR columns with CHECK
 constraints.
@@ -228,7 +228,7 @@ Indexes:
 
 CHECK constraints enforce quantity > 0 and price >= 0.
 
-The price currency and unit are not defined by the schema.
+The application/API convention is INR paise (100 paise = INR 1); `price` remains INT and the database itself does not encode currency or unit. Existing values entered as rupees must be explicitly converted or otherwise dispositioned before reuse. No bulk data conversion or migration was added in Part 03.
 
 ### 4.6 sessions
 
@@ -662,6 +662,8 @@ Database image:
 
 `postgres:17`
 
+Local development timezone startup option in Compose: `command: ["postgres", "-c", "timezone=Asia/Kolkata"]`. Uses the same PostgreSQL image and named volume. Verified on 2026-12-18 with SHOW timezone and NOW().
+
 Database container:
 
 `postgres`
@@ -773,7 +775,7 @@ The following improvements are not currently implemented:
 - Coordinate range validation.
 - Session and token expiration indexes based on actual query plans.
 - Session and token retention and cleanup policies.
-- Review UTC and timezone configuration.
+- Verify timezone behavior in future deployment environments and format client timestamps in local time (local Compose and grocery API convention verified in Part 03).
 - Vendor approval and activation rules.
 - Account deletion and deactivation policies.
 - Production database TLS configuration.
@@ -808,4 +810,6 @@ Related documents:
 
 ## 15. Foundation Task Status
 
-Part 01 established the MySQL baseline. Part 02 replaces it with PostgreSQL for fresh development installations. Implementation and core local verification passed; PR and remaining acceptance dispositions pending. See [Part 02 report](features/02-safe-migrations.md). Historical MySQL data transfer is not supported by this runner.
+Part 01 established the MySQL baseline. Part 02 replaces it with PostgreSQL for fresh development installations; merged via PR #20 and completed for progression with documented limitations. See [Part 02 report](features/02-safe-migrations.md). Historical MySQL data transfer is not supported by this runner.
+
+Part 03 (2026-12-19): no schema or migration changes. Isolated PostgreSQL repeated all eight migrations; UTC/IST and integer paise behavior verified, unchanged profile PATCH accepted. All 15 isolated acceptance checks passed, including unchanged grocery updates, cross-user ownership and data integrity; see [Part 03 report](features/03-api-conventions.md) for details.

@@ -51,6 +51,7 @@ func (repo *GroceryRepository) Create(
 	item.Category = groceryItem.Category
 	item.Price = groceryItem.Price
 	item.UserID = userID
+	item.AddedDate = item.AddedDate.UTC()
 
 	return item, nil
 }
@@ -96,6 +97,7 @@ func (repo *GroceryRepository) List(
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan grocery item: %w", err)
 		}
+		item.AddedDate = item.AddedDate.UTC()
 
 		groceryItems = append(groceryItems, item)
 	}
@@ -137,6 +139,7 @@ func (repo *GroceryRepository) GetByID(
 		return models.GroceryItem{}, fmt.Errorf("failed to fetch grocery item: %w", err)
 	}
 
+	item.AddedDate = item.AddedDate.UTC()
 	return item, nil
 }
 

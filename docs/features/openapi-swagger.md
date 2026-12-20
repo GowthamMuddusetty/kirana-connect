@@ -1,7 +1,7 @@
 # F0.2 — OpenAPI and Swagger Documentation
 
-Last updated: 2026-12-12
-Status: Implemented; historical Part 01 validation and Part 02 PostgreSQL runtime checks passed. Updated response definitions require final validation.
+Last updated: 2026-12-19
+Status: Implemented; Part 03 YAML parsing, route parity and documented Request ID header tests passed. Full independent semantic validation/runtime contract matrix remains pending.
 Roadmap: [Part 01 / historical F0.2](../ROADMAP.md) · [Project state](../PROJECT_STATE.md)
 
 ## 1. Purpose
@@ -41,7 +41,7 @@ The specification documents 11 operations. Authentication endpoints are public; 
 
 ## 4. API response contract
 
-The following examples reflect the supplied YAML. Selected grocery and authentication responses were verified in Part 01; full runtime contract coverage remains pending.
+The following examples reflect the updated YAML. Selected runtime responses were verified in Parts 01–03; full runtime contract coverage remains pending.
 
 Login or refresh success (HTTP 200):
 
@@ -63,6 +63,8 @@ Error example (HTTP 401):
 
 Create operations document HTTP 201. The specification also defines HTTP 400, 401, 403, 404, 409 and 500 where applicable. Reusable schemas cover requests, profile, tokens, grocery items, list metadata and errors. Grocery IDs use UUID format; grocery list currently has no pagination or filters. Refresh rotation requires clients to replace the old refresh token.
 
+Part 03 contract additions: strict request JSON schemas, byte-aware password policy (72 UTF-8 bytes enforced by Go; OpenAPI maxLength measures characters), normalized email/text, UTC grocery timestamps, integer INR paise, canonical grocery UUIDs, duplicate 409 and successful unchanged PATCH semantics. Every documented success/error response references the reusable X-Request-ID header. Current grocery list is still unpaginated. The future 429 and pagination rules are documented but not active.
+
 ## 5. Verification checklist
 
 - [x] OpenAPI YAML parsed successfully.
@@ -77,7 +79,7 @@ Create operations document HTTP 201. The specification also defines HTTP 400, 40
 - [ ] Hoppscotch import verification.
 - [ ] Complete runtime contract testing for all API operations.
 
-Testing completed on 2026-12-02 using dedicated test accounts in the existing development database, not an isolated database.
+Historical Part 01 testing completed on 2026-12-02 using dedicated test accounts in the existing development database, not an isolated database. Part 03 used a separate PostgreSQL test instance.
 
 
 ## 6. Maintenance rules
@@ -90,8 +92,12 @@ API contracts, OpenAPI vs Swagger UI, reusable schemas, Bearer authentication, A
 
 ## 8. Next feature
 
-After Part 01 closure, follow Part 02 — Safe migrations and reproducible local environments. API convention fixes and full contract coverage are planned for Part 03 and later testing parts. No API contract changes were made in Part 01.
+After Part 03 closure, follow Part 04 — Automated authentication and session tests. No API contract changes were made in Part 01; Part 03 conventions are recorded in the feature report.
 
 ## Part 02 update (2026-12-12)
 
 Swagger opened on fresh PostgreSQL Docker environment; all 11 routes registered and uncached route-parity tests passed. Core REST flows were exercised. Duplicate email conflict returned; code maps duplicate email and phone to 409. The updated YAML documents 409 for registration/profile updates and 404 for profile updates; rerun validation before PR; full contract validation and Hoppscotch import remain pending. See [Part 02 report](02-safe-migrations.md).
+
+## Part 03 update (2026-12-19)
+
+The updated api/swagger.yaml was supplied and locally parsed. All 11 operations and 55 existing status mappings were preserved; local references resolved; TestDocumentationRoutes, TestDocumentedOperationsMatchRegisteredRoutes and TestDocumentedRequestIDHeaders passed. Handler and repository regressions passed. The 2026-12-19 isolated PostgreSQL acceptance run passed all 15 checks, including 201 registration and grocery creation, 200 unchanged updates, cross-user grocery 404s, rejection of uppercase ITEM_NAME and null quantity, and zero price verified in PostgreSQL. Part 03 implementation and acceptance testing are complete; commit, PR, CI and merge remain pending. Full independent OpenAPI semantic validation and exhaustive live request/response comparisons are not claimed. See [Part 03 report](03-api-conventions.md) for observed runtime evidence and pending verification.

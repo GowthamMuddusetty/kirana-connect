@@ -80,7 +80,7 @@ func AuthMiddleware(
 
 		session, err := sessionRepo.GetByID(c.Request.Context(), sessionID)
 		if err != nil {
-			logger.Logger.Errorf("failed to fetch session: %v", err)
+			logger.WithRequest(c).Errorf("failed to fetch session: %v", err)
 			if errors.Is(err, sql.ErrNoRows) {
 				response.AbortWithError(
 					c,
@@ -114,7 +114,7 @@ func AuthMiddleware(
 
 		user, err := repo.GetById(c.Request.Context(), userID)
 		if err != nil {
-			logger.Logger.Errorf("failed to fetch user: %v", err)
+			logger.WithRequest(c).Errorf("failed to fetch user: %v", err)
 			if errors.Is(err, apperrors.ErrUserNotFound) {
 				response.AbortWithError(
 					c,

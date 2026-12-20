@@ -620,6 +620,34 @@ func TestUserRepository_UpdateUser(t *testing.T) {
 		require.ErrorIs(t, err, dbErr)
 	})
 
+	t.Run("Update unchanged value", func(t *testing.T) {
+		repo, mock := setupUserRepositoryTest(t)
+		tx := beginUserTestTransaction(t, repo.DB, mock)
+
+		existingName := "Chintu"
+
+		query := fmt.Sprintf(
+			"UPDATE %s SET name = $1 WHERE id = $2",
+			utils.USERS,
+		)
+
+		mock.ExpectExec(query).
+			WithArgs(existingName, userID).
+			WillReturnResult(sqlmock.NewResult(0, 1))
+
+		err := repo.UpdateUser(
+			context.Background(),
+			userID,
+			dto.UpdateUserRequest{Name: &existingName},
+			tx,
+		)
+
+		require.NoError(t, err)
+
+		mock.ExpectCommit()
+		require.NoError(t, tx.Commit())
+	})
+
 	tests := []struct {
 		name        string
 		dbErr       error

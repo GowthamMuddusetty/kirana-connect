@@ -375,7 +375,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"item_name\": \"Milk\",\n  \"quantity\": 2,\n  \"category\": \"Dairy\",\n  \"price\": 60\n}",
+              "raw": "{\n  \"item_name\": \"Milk\",\n  \"quantity\": 2,\n  \"category\": \"Dairy\",\n  \"price\": 6000\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -505,7 +505,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"item_name\": \"Curd\",\n  \"quantity\": 3,\n  \"category\": \"Dairy\",\n  \"price\": 45\n}",
+              "raw": "{\n  \"item_name\": \"Curd\",\n  \"quantity\": 3,\n  \"category\": \"Dairy\",\n  \"price\": 4500\n}",
               "options": {
                 "raw": {
                   "language": "json"

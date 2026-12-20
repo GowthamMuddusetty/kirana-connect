@@ -8,6 +8,7 @@ type GroceryItem struct {
 	Quantity  int       `json:"quantity" db:"quantity"`
 	Category  string    `json:"category" db:"category"`
 	AddedDate time.Time `json:"added_date" db:"added_date"`
-	Price     int       `json:"price" db:"price"`
-	UserID    string    `json:"user_id" db:"user_id"`
+	// Price is in INR paise (100 paise = 1 rupee).
+	Price  int    `json:"price" db:"price"`
+	UserID string `json:"user_id" db:"user_id"`
 }

@@ -1,6 +1,6 @@
 # KiranaConnect — Sequential Production Roadmap (V3.0)
 
-**Baseline:** Codex audit dated 2026-12-02. **Status (2026-12-12):** Part 01 merged via PR #18. Part 02 PostgreSQL implementation and core local checks passed; PR and acceptance dispositions pending. Parts 03–37 retain planned order with PostgreSQL terminology and updated carry-over scope.
+**Baseline:** Codex audit dated 2026-12-02. **Status (2026-12-19):** Part 01 merged via PR #18. Part 02 PostgreSQL migration merged via PR #20; completed for progression with documented limitations. Part 03 implementation and acceptance testing complete; Git review, commit, PR, CI and merge pending. Parts 04–37 retain planned order.
 
 ## Start here
 
@@ -53,7 +53,7 @@ Keep existing authentication.md, openapi-swagger.md and 001-session-authenticati
 
 - [x] Part 01 — Verify current code and save a clean baseline (Required; merged via PR #18, with isolated DB testing deferred to Part 02 and individual CI outcomes/exact hashes unverified)
 - [x] Part 02 — Safe migrations and reproducible local environments (Completed for progression; PostgreSQL migration merged via PR #20; all 6 CI checks passed; documented limitations remain)
-- [ ] Part 03 — Finish API conventions and fix functional errors (Required)
+- [ ] Part 03 — Finish API conventions and fix functional errors (Required; implementation and acceptance testing complete, Git review/commit/PR/CI/merge pending)
 - [ ] Part 04 — Automated authentication and session tests (Required)
 - [ ] Part 05 — Authentication rate limiting and abuse protection (Required)
 - [ ] Part 06 — React foundation and secure browser authentication (Required)
@@ -190,6 +190,8 @@ Provide a safe Git review/staging sequence, proposed commit message, PR title an
 ---
 
 ## Part 03 — Finish API conventions and fix functional errors
+
+**Status (2026-12-19):** Implementation and acceptance testing complete: 15 Go test packages and go vet passed, and all 15 isolated PostgreSQL acceptance checks passed. See `docs/features/03-api-conventions.md`. Git review, commit, PR, CI and merge remain pending; the overall checklist stays open until merge.
 
 **Carry-over from Part 02:** Email normalization and duplicate email/phone conflict mapping are implemented; verify remaining HTTP conflict cases, no-op writes, and align OpenAPI without reimplementing completed code. PostgreSQL is the database for all new tests.
 

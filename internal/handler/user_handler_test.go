@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/GowthamMuddusetty/kirana-connect/internal/apperrors"
@@ -133,7 +134,7 @@ func TestUserHandler(t *testing.T) {
 			payload:        dto.CreateUserRequest{Name: " \t ", Email: "john@example.com", Phone: "1234567890", Password: "password123"},
 			setupMock:      func(m *MockUserService) {},
 			expectedStatus: 400,
-			expectedBody:   "name must not be blank",
+			expectedBody:   "name is required",
 		},
 		{
 			name:   "Get All Users - Success",
@@ -278,6 +279,47 @@ func TestUserHandler(t *testing.T) {
 			expectedStatus: http.StatusNotFound,
 			expectedBody:   "user not found",
 		},
+		{
+			name:   "Create User - Normalizes Input",
+			method: "POST",
+			url:    "/auth/register",
+			payload: dto.CreateUserRequest{
+				Name:     "  John  ",
+				Email:    "  JOHN@EXAMPLE.COM  ",
+				Phone:    "  1234567890  ",
+				Password: " password123 ",
+			},
+			setupMock: func(m *MockUserService) {
+				m.On("Register", mock.Anything, dto.CreateUserRequest{
+					Name:     "John",
+					Email:    "john@example.com",
+					Phone:    "1234567890",
+					Password: " password123 ",
+				}).Return(nil).Once()
+			},
+			expectedStatus: 201,
+			expectedBody:   "user registered successfully",
+		},
+		{
+			name:   "Update User - Normalizes Input",
+			method: "PATCH",
+			url:    "/user/me",
+			payload: dto.UpdateUserRequest{
+				Name:  stringPtr("  John  "),
+				Email: stringPtr("  JOHN@EXAMPLE.COM  "),
+				Phone: stringPtr("  1234567890  "),
+			},
+			setupMock: func(m *MockUserService) {
+				m.On("UpdateUser", mock.Anything, validID,
+					dto.UpdateUserRequest{
+						Name:  stringPtr("John"),
+						Email: stringPtr("john@example.com"),
+						Phone: stringPtr("1234567890"),
+					}).Return(nil).Once()
+			},
+			expectedStatus: 200,
+			expectedBody:   "user updated successfully",
+		},
 	}
 
 	for _, tt := range tests {
@@ -377,6 +419,21 @@ func TestLoginHandler(t *testing.T) {
 			expectedStatus: 400,
 			expectedBody:   "email must be a valid email address",
 		},
+		{
+			name: "Login - Normalizes Email",
+			payload: dto.LoginRequest{
+				Email:    "  JOHN@EXAMPLE.COM  ",
+				Password: " password123 ",
+			},
+			setupMock: func(m *MockUserService) {
+				m.On("Login", mock.Anything, dto.LoginRequest{
+					Email:    "john@example.com",
+					Password: " password123 ",
+				}).Return(dto.LoginResponse{}, nil).Once()
+			},
+			expectedStatus: 200,
+			expectedBody:   "login successful",
+		},
 	}
 
 	for _, tt := range tests {
@@ -411,4 +468,86 @@ func TestLoginHandler(t *testing.T) {
 			ms.AssertExpectations(t)
 		})
 	}
+}
+
+func TestOversizedPassword(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	ms := new(MockUserService)
+	h := NewUserHandler(ms)
+
+	r := gin.New()
+	r.POST("/api/v1/auth/register", h.Register)
+	r.POST("/api/v1/auth/login", h.Login)
+
+	for _, path := range []string{
+		"/api/v1/auth/register",
+		"/api/v1/auth/login",
+	} {
+		payload := map[string]string{
+			"email":    "john@example.com",
+			"password": strings.Repeat("a", 73),
+		}
+
+		if path == "/api/v1/auth/register" {
+			payload["name"] = "John"
+			payload["phone"] = "1234567890"
+		}
+
+		body, err := json.Marshal(payload)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		req := httptest.NewRequest(http.MethodPost, path, bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.JSONEq(t, `{
+            "error": {
+                "code": "INVALID_REQUEST",
+                "message": "password must not exceed 72 bytes"
+            }
+        }`, w.Body.String())
+	}
+
+	ms.AssertNotCalled(t, "Register", mock.Anything, mock.Anything)
+	ms.AssertNotCalled(t, "Login", mock.Anything, mock.Anything)
+}
+
+func TestInvalidUserPatch(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	ms := new(MockUserService)
+	h := NewUserHandler(ms)
+
+	r := gin.New()
+	r.Use(mockAuthMiddleware(uuid.NewString()))
+	r.PATCH("/api/v1/users/me", h.UpdateUser)
+
+	for _, body := range []string{
+		`{}`,
+		`{"name":`,
+		`{"unknown_field":123}`,
+		`{"name":"John","unknown_field":123}`,
+	} {
+		req := httptest.NewRequest(
+			http.MethodPatch,
+			"/api/v1/users/me",
+			bytes.NewBufferString(body),
+		)
+		req.Header.Set("Content-Type", "application/json")
+
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.Contains(t, w.Body.String(), "INVALID_REQUEST")
+	}
+
+	ms.AssertNotCalled(t, "UpdateUser",
+		mock.Anything, mock.Anything, mock.Anything)
 }
