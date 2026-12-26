@@ -68,7 +68,10 @@ func run() (runErr error) {
 	logger.Logger.Info("All migrations applied successfully")
 
 	// Initialize the HTTP router.
-	router := gin.Default()
+	router, err := newRouter()
+	if err != nil {
+		return err
+	}
 
 	router.Use(middleware.RequestIDMiddleware())
 
@@ -170,4 +173,23 @@ func run() (runErr error) {
 	}
 
 	return nil
+}
+
+func newRouter() (*gin.Engine, error) {
+	router := gin.New()
+	// Log the route template only. Avoid raw URLs, headers and panic payloads.
+	router.Use(func(c *gin.Context) {
+		start := time.Now()
+		c.Next()
+		logger.WithRequest(c).Infow("http request", "method", c.Request.Method,
+			"route", c.FullPath(), "status", c.Writer.Status(), "duration", time.Since(start))
+	}, gin.CustomRecoveryWithWriter(nil, func(c *gin.Context, _ any) {
+		logger.WithRequest(c).Errorw("request panic", "route", c.FullPath())
+		c.AbortWithStatus(http.StatusInternalServerError)
+	}))
+	// Direct connections only. Configure explicit proxy CIDRs before adding a load balancer.
+	if err := router.SetTrustedProxies(nil); err != nil {
+		return nil, fmt.Errorf("configuring trusted proxies: %w", err)
+	}
+	return router, nil
 }

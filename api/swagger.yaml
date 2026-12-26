@@ -20,9 +20,9 @@ info:
     for the total matching records, with deterministic ordering.
     Invalid pagination parameters will return HTTP 400 INVALID_REQUEST.
 
-    Planned rate limiting (Part 05): HTTP 429 RATE_LIMITED with message
-    "too many requests, please try again later" and Retry-After in seconds.
-    Rate limiting is not currently implemented.
+    Login, registration and refresh use independent per-IP and per-email
+    (refresh uses the token) limits. Bodies above 16 KiB return 400.
+    On HTTP 429, wait at least Retry-After seconds before trying again.
 servers:
 - url: /
   description: Current server; when importing, configure the application base URL.
@@ -62,6 +62,8 @@ paths:
                 message: user registered successfully
         '500':
           $ref: '#/components/responses/InternalError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '400':
           $ref: '#/components/responses/BadRequest'
         '409':
@@ -99,6 +101,8 @@ paths:
                   refresh_token: example-refresh-token
         '500':
           $ref: '#/components/responses/InternalError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -137,6 +141,8 @@ paths:
                   refresh_token: example-refresh-token
         '500':
           $ref: '#/components/responses/InternalError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -722,6 +728,28 @@ components:
             message:
               type: string
   responses:
+    RateLimited:
+      description: Too many authentication requests
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+        Retry-After:
+          description: Minimum wait in seconds
+          schema:
+            type: integer
+            minimum: 1
+        Cache-Control:
+          schema:
+            type: string
+            enum: [no-store]
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: RATE_LIMITED
+              message: Too many requests. Please wait before trying again.
     BadRequest:
       description: Invalid JSON, unknown JSON fields, multiple JSON values, validation failure, invalid UUID, or empty update.
       headers:

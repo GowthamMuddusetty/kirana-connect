@@ -1,9 +1,9 @@
 # KiranaConnect — Project State
 
-Last updated: 2026-12-20
+Last updated: 2026-12-26
 Current milestone: Part 05 — Authentication rate limiting and abuse protection.
 Roadmap: V3.0, with PostgreSQL scope corrections.
-Working branch: `main` at Part 04 merge commit `ad97523`.
+Working branch: `feature/05-auth-rate-limiting` based on `69a798f`.
 Part 01: Completed and merged via PR #18.
 Part 02: Completed for progression with documented limitations (PR #20, feature `5b23efb`, merge `1118b06`, 6 CI checks passed).
 Part 03: Completed and merged via PR #21 (feature `6211a00`, merge `61a1682`, all 6 CI checks passed as developer-reported).
@@ -168,8 +168,8 @@ No API contract changes in Part 04. See [Part 03 report](features/03-api-convent
 | Part 01 | Baseline verification | Merged via PR #18 |
 | Part 02 | Safe migrations and reproducible local environments | Merged via PR #20 |
 | Part 03 | API conventions and functional errors | Merged via PR #21 |
-| Part 04 | Automated auth/session regression tests | Verified locally on `feature/04-auth-tests`; PR/CI/merge and `-race` pending |
-| Part 05 | Auth rate limiting and abuse protection | Next milestone |
+| Part 04 | Automated auth/session regression tests | Merged via PR #22 |
+| Part 05 | Auth rate limiting and abuse protection | [Implemented locally](features/05-auth-rate-limiting.md), CI and merge pending |
 | Part 06 | React foundation and browser auth | Pending; no frontend implemented |
 | Parts 07–09 | Roles, recovery, verification, session management | Pending |
 | Parts 10–33 | Marketplace and launch foundations | Planned in ROADMAP.md |
@@ -181,9 +181,7 @@ No new ADR needed for Part 04. Existing ADR `docs/decisions/001-session-authenti
 
 ## 12. Next development step
 
-1. Review, commit, push, open PR, pass CI, and merge `feature/04-auth-tests` into `main`.
-2. Update Part 04 commit/PR/merge hashes in `PROJECT_STATE.md`, `ROADMAP.md`, and `docs/features/04-auth-tests.md` after merge.
-3. Start **Part 05 — Authentication rate limiting and abuse protection** using its Prompt 1 in `ROADMAP.md`. Provide `ROADMAP.md`, `PROJECT_STATE.md`, `docs/features/04-auth-tests.md`, `docs/database-schema.md`, `docs/dependency-map.md`, `docs/features/authentication.md`, and `docs/features/openapi-swagger.md`. Never attach `.env*` files or live tokens.
+Review the [Part 05 defaults and verification](features/05-auth-rate-limiting.md), run CI and record the PR and merge. Continue with Part 06 browser authentication after review.
 
 ## 13. How to maintain this file
 

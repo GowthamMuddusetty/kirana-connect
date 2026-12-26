@@ -21,13 +21,19 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
+// Keep transaction identity, but prevent testify from formatting live sql.Tx
+// fields while database/sql finishes its background cleanup.
+type txArg struct{ tx *sql.Tx }
+
+func (txArg) String() string { return "SQL transaction" }
+
 // MockUserRepository implements userrepo.RepositoryInterface
 type MockUserRepository struct {
 	mock.Mock
 }
 
 func (m *MockUserRepository) Insert(ctx context.Context, payload dto.CreateUserRequest, tx *sql.Tx) (models.User, error) {
-	args := m.Called(ctx, payload, tx)
+	args := m.Called(ctx, payload, txArg{tx})
 	return args.Get(0).(models.User), args.Error(1)
 }
 
@@ -47,18 +53,18 @@ func (m *MockUserRepository) GetByEmail(ctx context.Context, email string) (mode
 }
 
 func (m *MockUserRepository) UpdateUser(ctx context.Context, userID string, payload dto.UpdateUserRequest, tx *sql.Tx) error {
-	args := m.Called(ctx, userID, payload, tx)
+	args := m.Called(ctx, userID, payload, txArg{tx})
 	return args.Error(0)
 }
 
 type mockSessionRepository struct{ mock.Mock }
 
 func (m *mockSessionRepository) Create(ctx context.Context, tx *sql.Tx, session models.Session) error {
-	return m.Called(ctx, tx, session).Error(0)
+	return m.Called(ctx, txArg{tx}, session).Error(0)
 }
 
 func (m *mockSessionRepository) GetByIDForUpdate(ctx context.Context, tx *sql.Tx, id string) (models.Session, error) {
-	args := m.Called(ctx, tx, id)
+	args := m.Called(ctx, txArg{tx}, id)
 	return args.Get(0).(models.Session), args.Error(1)
 }
 
@@ -68,13 +74,13 @@ func (m *mockSessionRepository) GetByID(ctx context.Context, id string) (models.
 }
 
 func (m *mockSessionRepository) Revoke(ctx context.Context, tx *sql.Tx, id, reason string) error {
-	return m.Called(ctx, tx, id, reason).Error(0)
+	return m.Called(ctx, txArg{tx}, id, reason).Error(0)
 }
 
 type mockRefreshTokenRepository struct{ mock.Mock }
 
 func (m *mockRefreshTokenRepository) CreateWithTx(ctx context.Context, tx *sql.Tx, token models.RefreshToken) error {
-	return m.Called(ctx, tx, token).Error(0)
+	return m.Called(ctx, txArg{tx}, token).Error(0)
 }
 
 func (m *mockRefreshTokenRepository) GetByHash(ctx context.Context, hash [32]byte) (models.RefreshToken, error) {
@@ -83,12 +89,12 @@ func (m *mockRefreshTokenRepository) GetByHash(ctx context.Context, hash [32]byt
 }
 
 func (m *mockRefreshTokenRepository) RevokeForRotation(ctx context.Context, tx *sql.Tx, hash [32]byte) (bool, error) {
-	args := m.Called(ctx, tx, hash)
+	args := m.Called(ctx, txArg{tx}, hash)
 	return args.Bool(0), args.Error(1)
 }
 
 func (m *mockRefreshTokenRepository) RevokeSessionWithTx(ctx context.Context, tx *sql.Tx, id, reason string) error {
-	return m.Called(ctx, tx, id, reason).Error(0)
+	return m.Called(ctx, txArg{tx}, id, reason).Error(0)
 }
 
 func configureLoginTest(t *testing.T) {
@@ -137,12 +143,12 @@ func TestLogin_Success(t *testing.T) {
 	sqlMock.ExpectBegin()
 	sessionRepo.On("Create", mock.Anything, mock.Anything, mock.Anything).
 		Run(func(args mock.Arguments) {
-			sessionTx = args.Get(1).(*sql.Tx)
+			sessionTx = args.Get(1).(txArg).tx
 			createdSession = args.Get(2).(models.Session)
 		}).Return(nil).Once()
 	refreshRepo.On("CreateWithTx", mock.Anything, mock.Anything, mock.Anything).
 		Run(func(args mock.Arguments) {
-			tokenTx = args.Get(1).(*sql.Tx)
+			tokenTx = args.Get(1).(txArg).tx
 			createdToken = args.Get(2).(models.RefreshToken)
 		}).Return(nil).Once()
 	sqlMock.ExpectCommit()
@@ -297,7 +303,7 @@ func TestCreateUser_Success(t *testing.T) {
 	}
 
 	sqlMock.ExpectBegin()
-	mockRepo.On("Insert", mock.Anything, payload, mock.AnythingOfType("*sql.Tx")).Return(expectedUser, nil).Once()
+	mockRepo.On("Insert", mock.Anything, payload, mock.IsType(txArg{})).Return(expectedUser, nil).Once()
 	sqlMock.ExpectCommit()
 
 	err = s.Register(context.Background(), payload)
@@ -321,7 +327,7 @@ func TestCreateUser_UnexpectedFailureRollsBackAndReturnsError(t *testing.T) {
 	internalError := fmt.Errorf("db connection error")
 
 	sqlMock.ExpectBegin()
-	mockRepo.On("Insert", mock.Anything, payload, mock.AnythingOfType("*sql.Tx")).Return(models.User{}, internalError).Once()
+	mockRepo.On("Insert", mock.Anything, payload, mock.IsType(txArg{})).Return(models.User{}, internalError).Once()
 	sqlMock.ExpectRollback()
 
 	err = s.Register(context.Background(), payload)
@@ -356,7 +362,7 @@ func TestRegister_TransactionCommitFailure(t *testing.T) {
 	payload := dto.CreateUserRequest{Email: "chintu@example.com"}
 	commitErr := fmt.Errorf("cannot commit transaction")
 	sqlMock.ExpectBegin()
-	userRepo.On("Insert", mock.Anything, payload, mock.AnythingOfType("*sql.Tx")).Return(models.User{}, nil).Once()
+	userRepo.On("Insert", mock.Anything, payload, mock.IsType(txArg{})).Return(models.User{}, nil).Once()
 	sqlMock.ExpectCommit().WillReturnError(commitErr)
 
 	err = s.Register(context.Background(), payload)
@@ -425,7 +431,7 @@ func TestUpdateUser_Success(t *testing.T) {
 
 	// Setup expectation
 	sqlMock.ExpectBegin()
-	mockRepo.On("UpdateUser", mock.Anything, userID, payload, mock.AnythingOfType("*sql.Tx")).Return(nil).Once()
+	mockRepo.On("UpdateUser", mock.Anything, userID, payload, mock.IsType(txArg{})).Return(nil).Once()
 	sqlMock.ExpectCommit()
 
 	// Execute
@@ -485,7 +491,7 @@ func TestLogin_SessionCreateFailureRollsBackAndReturnsNoTokens(t *testing.T) {
 	u := activeUserWithPassword(t, uuid.NewString(), "user@example.com", "ValidPass123!")
 	userRepo.On("GetByEmail", mock.Anything, u.Email).Return(u, nil).Once()
 	sqlMock.ExpectBegin()
-	sessionRepo.On("Create", mock.Anything, mock.AnythingOfType("*sql.Tx"), mock.AnythingOfType("models.Session")).
+	sessionRepo.On("Create", mock.Anything, mock.IsType(txArg{}), mock.AnythingOfType("models.Session")).
 		Return(fmt.Errorf("session insert failed")).Once()
 	sqlMock.ExpectRollback()
 
@@ -504,9 +510,9 @@ func TestLogin_RefreshCreateFailureRollsBackAndReturnsNoTokens(t *testing.T) {
 	u := activeUserWithPassword(t, uuid.NewString(), "user@example.com", "ValidPass123!")
 	userRepo.On("GetByEmail", mock.Anything, u.Email).Return(u, nil).Once()
 	sqlMock.ExpectBegin()
-	sessionRepo.On("Create", mock.Anything, mock.AnythingOfType("*sql.Tx"), mock.AnythingOfType("models.Session")).
+	sessionRepo.On("Create", mock.Anything, mock.IsType(txArg{}), mock.AnythingOfType("models.Session")).
 		Return(nil).Once()
-	refreshRepo.On("CreateWithTx", mock.Anything, mock.AnythingOfType("*sql.Tx"), mock.AnythingOfType("models.RefreshToken")).
+	refreshRepo.On("CreateWithTx", mock.Anything, mock.IsType(txArg{}), mock.AnythingOfType("models.RefreshToken")).
 		Return(fmt.Errorf("refresh insert failed")).Once()
 	sqlMock.ExpectRollback()
 
@@ -524,9 +530,9 @@ func TestLogin_CommitFailureReturnsNoTokens(t *testing.T) {
 	u := activeUserWithPassword(t, uuid.NewString(), "user@example.com", "ValidPass123!")
 	userRepo.On("GetByEmail", mock.Anything, u.Email).Return(u, nil).Once()
 	sqlMock.ExpectBegin()
-	sessionRepo.On("Create", mock.Anything, mock.AnythingOfType("*sql.Tx"), mock.AnythingOfType("models.Session")).
+	sessionRepo.On("Create", mock.Anything, mock.IsType(txArg{}), mock.AnythingOfType("models.Session")).
 		Return(nil).Once()
-	refreshRepo.On("CreateWithTx", mock.Anything, mock.AnythingOfType("*sql.Tx"), mock.AnythingOfType("models.RefreshToken")).
+	refreshRepo.On("CreateWithTx", mock.Anything, mock.IsType(txArg{}), mock.AnythingOfType("models.RefreshToken")).
 		Return(nil).Once()
 	sqlMock.ExpectCommit().WillReturnError(fmt.Errorf("commit failed"))
 
@@ -556,11 +562,11 @@ func TestRefresh_SuccessAndCapsExpiryAtSession(t *testing.T) {
 	}, nil).Once()
 
 	sqlMock.ExpectBegin()
-	sessionRepo.On("GetByIDForUpdate", mock.Anything, mock.AnythingOfType("*sql.Tx"), sessionID).Return(models.Session{
+	sessionRepo.On("GetByIDForUpdate", mock.Anything, mock.IsType(txArg{}), sessionID).Return(models.Session{
 		ID: sessionID, UserID: userID, ExpiresAt: sessionExpiresAt,
 	}, nil).Once()
-	refreshRepo.On("RevokeForRotation", mock.Anything, mock.AnythingOfType("*sql.Tx"), oldHash).Return(true, nil).Once()
-	refreshRepo.On("CreateWithTx", mock.Anything, mock.AnythingOfType("*sql.Tx"), mock.MatchedBy(func(tok models.RefreshToken) bool {
+	refreshRepo.On("RevokeForRotation", mock.Anything, mock.IsType(txArg{}), oldHash).Return(true, nil).Once()
+	refreshRepo.On("CreateWithTx", mock.Anything, mock.IsType(txArg{}), mock.MatchedBy(func(tok models.RefreshToken) bool {
 		return tok.UserID == userID &&
 			tok.SessionID == sessionID &&
 			tok.TokenHash != oldHash &&
@@ -644,11 +650,11 @@ func TestRefresh_RevokedForRotationTriggersCompromise(t *testing.T) {
 	}, nil).Once()
 
 	sqlMock.ExpectBegin()
-	sessionRepo.On("GetByIDForUpdate", mock.Anything, mock.AnythingOfType("*sql.Tx"), sessionID).
+	sessionRepo.On("GetByIDForUpdate", mock.Anything, mock.IsType(txArg{}), sessionID).
 		Return(models.Session{ID: sessionID, UserID: userID}, nil).Once()
-	sessionRepo.On("Revoke", mock.Anything, mock.AnythingOfType("*sql.Tx"), sessionID, models.SessionRevocationReasonCompromised).
+	sessionRepo.On("Revoke", mock.Anything, mock.IsType(txArg{}), sessionID, models.SessionRevocationReasonCompromised).
 		Return(nil).Once()
-	refreshRepo.On("RevokeSessionWithTx", mock.Anything, mock.AnythingOfType("*sql.Tx"), sessionID, models.RevocationReasonCompromised).
+	refreshRepo.On("RevokeSessionWithTx", mock.Anything, mock.IsType(txArg{}), sessionID, models.RevocationReasonCompromised).
 		Return(nil).Once()
 	sqlMock.ExpectCommit()
 
@@ -723,7 +729,7 @@ func TestRefresh_InvalidSessionStatesRejected(t *testing.T) {
 			}, nil).Once()
 
 			sqlMock.ExpectBegin()
-			sessionRepo.On("GetByIDForUpdate", mock.Anything, mock.AnythingOfType("*sql.Tx"), sessionID).
+			sessionRepo.On("GetByIDForUpdate", mock.Anything, mock.IsType(txArg{}), sessionID).
 				Return(tc.session(sessionID, userID), nil).Once()
 			sqlMock.ExpectRollback()
 
@@ -754,9 +760,9 @@ func TestRefresh_RevokeForRotationFalseRechecksAndCompromises(t *testing.T) {
 	}, nil).Once()
 
 	sqlMock.ExpectBegin()
-	sessionRepo.On("GetByIDForUpdate", mock.Anything, mock.AnythingOfType("*sql.Tx"), sessionID).
+	sessionRepo.On("GetByIDForUpdate", mock.Anything, mock.IsType(txArg{}), sessionID).
 		Return(models.Session{ID: sessionID, UserID: userID, ExpiresAt: time.Now().Add(time.Hour)}, nil).Once()
-	refreshRepo.On("RevokeForRotation", mock.Anything, mock.AnythingOfType("*sql.Tx"), hash).Return(false, nil).Once()
+	refreshRepo.On("RevokeForRotation", mock.Anything, mock.IsType(txArg{}), hash).Return(false, nil).Once()
 	sqlMock.ExpectRollback()
 
 	refreshRepo.On("GetByHash", mock.Anything, hash).Return(models.RefreshToken{
@@ -765,11 +771,11 @@ func TestRefresh_RevokeForRotationFalseRechecksAndCompromises(t *testing.T) {
 	}, nil).Once()
 
 	sqlMock.ExpectBegin()
-	sessionRepo.On("GetByIDForUpdate", mock.Anything, mock.AnythingOfType("*sql.Tx"), sessionID).
+	sessionRepo.On("GetByIDForUpdate", mock.Anything, mock.IsType(txArg{}), sessionID).
 		Return(models.Session{ID: sessionID, UserID: userID, ExpiresAt: time.Now().Add(time.Hour)}, nil).Once()
-	sessionRepo.On("Revoke", mock.Anything, mock.AnythingOfType("*sql.Tx"), sessionID, models.SessionRevocationReasonCompromised).
+	sessionRepo.On("Revoke", mock.Anything, mock.IsType(txArg{}), sessionID, models.SessionRevocationReasonCompromised).
 		Return(nil).Once()
-	refreshRepo.On("RevokeSessionWithTx", mock.Anything, mock.AnythingOfType("*sql.Tx"), sessionID, models.RevocationReasonCompromised).
+	refreshRepo.On("RevokeSessionWithTx", mock.Anything, mock.IsType(txArg{}), sessionID, models.RevocationReasonCompromised).
 		Return(nil).Once()
 	sqlMock.ExpectCommit()
 
@@ -795,10 +801,10 @@ func TestRefresh_CreateReplacementFailureRollsBack(t *testing.T) {
 	}, nil).Once()
 
 	sqlMock.ExpectBegin()
-	sessionRepo.On("GetByIDForUpdate", mock.Anything, mock.AnythingOfType("*sql.Tx"), sessionID).
+	sessionRepo.On("GetByIDForUpdate", mock.Anything, mock.IsType(txArg{}), sessionID).
 		Return(models.Session{ID: sessionID, UserID: userID, ExpiresAt: time.Now().Add(time.Hour)}, nil).Once()
-	refreshRepo.On("RevokeForRotation", mock.Anything, mock.AnythingOfType("*sql.Tx"), hash).Return(true, nil).Once()
-	refreshRepo.On("CreateWithTx", mock.Anything, mock.AnythingOfType("*sql.Tx"), mock.AnythingOfType("models.RefreshToken")).
+	refreshRepo.On("RevokeForRotation", mock.Anything, mock.IsType(txArg{}), hash).Return(true, nil).Once()
+	refreshRepo.On("CreateWithTx", mock.Anything, mock.IsType(txArg{}), mock.AnythingOfType("models.RefreshToken")).
 		Return(fmt.Errorf("insert failed")).Once()
 	sqlMock.ExpectRollback()
 
@@ -836,11 +842,11 @@ func TestLogout_RevokesSessionAndTokens(t *testing.T) {
 	}, nil).Once()
 
 	sqlMock.ExpectBegin()
-	sessionRepo.On("GetByIDForUpdate", mock.Anything, mock.AnythingOfType("*sql.Tx"), sessionID).
+	sessionRepo.On("GetByIDForUpdate", mock.Anything, mock.IsType(txArg{}), sessionID).
 		Return(models.Session{ID: sessionID, UserID: userID}, nil).Once()
-	sessionRepo.On("Revoke", mock.Anything, mock.AnythingOfType("*sql.Tx"), sessionID, models.SessionRevocationReasonLogout).
+	sessionRepo.On("Revoke", mock.Anything, mock.IsType(txArg{}), sessionID, models.SessionRevocationReasonLogout).
 		Return(nil).Once()
-	refreshRepo.On("RevokeSessionWithTx", mock.Anything, mock.AnythingOfType("*sql.Tx"), sessionID, models.RevocationReasonLogout).
+	refreshRepo.On("RevokeSessionWithTx", mock.Anything, mock.IsType(txArg{}), sessionID, models.RevocationReasonLogout).
 		Return(nil).Once()
 	sqlMock.ExpectCommit()
 

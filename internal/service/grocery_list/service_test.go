@@ -17,13 +17,19 @@ import (
 	"github.com/stretchr/testify/mock"
 )
 
+// Keep transaction identity, but prevent testify from formatting live sql.Tx
+// fields while database/sql finishes its background cleanup.
+type txArg struct{ tx *sql.Tx }
+
+func (txArg) String() string { return "SQL transaction" }
+
 // MockGroceryRepository implements grocerylist.RepositoryInterface
 type MockGroceryRepository struct {
 	mock.Mock
 }
 
 func (m *MockGroceryRepository) Create(ctx context.Context, item dto.CreateGroceryRequest, userID string, tx *sql.Tx) (models.GroceryItem, error) {
-	args := m.Called(ctx, item, userID, tx)
+	args := m.Called(ctx, item, userID, txArg{tx})
 	return args.Get(0).(models.GroceryItem), args.Error(1)
 }
 
@@ -38,12 +44,12 @@ func (m *MockGroceryRepository) GetByID(ctx context.Context, id string, userID s
 }
 
 func (m *MockGroceryRepository) Update(ctx context.Context, id string, userID string, req dto.UpdateGroceryRequest, tx *sql.Tx) error {
-	args := m.Called(ctx, id, userID, req, tx)
+	args := m.Called(ctx, id, userID, req, txArg{tx})
 	return args.Error(0)
 }
 
 func (m *MockGroceryRepository) RemoveGroceryItem(ctx context.Context, id string, userID string, tx *sql.Tx) error {
-	args := m.Called(ctx, id, userID, tx)
+	args := m.Called(ctx, id, userID, txArg{tx})
 	return args.Error(0)
 }
 
@@ -71,7 +77,7 @@ func TestCreateGroceryItem(t *testing.T) {
 				if tc == "repository failure" {
 					repoErr = failure
 				}
-				repo.On("Create", mock.Anything, payload, userID, mock.AnythingOfType("*sql.Tx")).Return(models.GroceryItem{ItemName: "Milk", UserID: userID}, repoErr).Once()
+				repo.On("Create", mock.Anything, payload, userID, mock.IsType(txArg{})).Return(models.GroceryItem{ItemName: "Milk", UserID: userID}, repoErr).Once()
 				switch tc {
 				case "repository failure":
 					md.ExpectRollback()
@@ -125,12 +131,12 @@ func TestGroceryNotFoundErrors(t *testing.T) {
 			case "Update":
 				req := dto.UpdateGroceryRequest{Price: new(int)}
 				md.ExpectBegin()
-				repo.On("Update", ctx, id, userID, req, mock.AnythingOfType("*sql.Tx")).Return(failure).Once()
+				repo.On("Update", ctx, id, userID, req, mock.IsType(txArg{})).Return(failure).Once()
 				md.ExpectRollback()
 				err = service.UpdateGroceryItem(ctx, id, userID, req)
 			case "Remove":
 				md.ExpectBegin()
-				repo.On("RemoveGroceryItem", ctx, id, userID, mock.AnythingOfType("*sql.Tx")).Return(failure).Once()
+				repo.On("RemoveGroceryItem", ctx, id, userID, mock.IsType(txArg{})).Return(failure).Once()
 				md.ExpectRollback()
 				err = service.RemoveGroceryItem(ctx, id, userID)
 			}
@@ -156,9 +162,9 @@ func TestGroceryWrites(t *testing.T) {
 						repoErr = failure
 					}
 					if op == "Update" {
-						repo.On("Update", ctx, id, userID, req, mock.AnythingOfType("*sql.Tx")).Return(repoErr).Once()
+						repo.On("Update", ctx, id, userID, req, mock.IsType(txArg{})).Return(repoErr).Once()
 					} else {
-						repo.On("RemoveGroceryItem", ctx, id, userID, mock.AnythingOfType("*sql.Tx")).Return(repoErr).Once()
+						repo.On("RemoveGroceryItem", ctx, id, userID, mock.IsType(txArg{})).Return(repoErr).Once()
 					}
 					switch scenario {
 					case "repository failure":
