@@ -76,7 +76,7 @@ func run() (runErr error) {
 	router.Use(middleware.RequestIDMiddleware())
 
 	// Configure CORS and Swagger.
-	cors.ApplyCORS(router)
+	cors.ApplyCORS(router, config.Config.BrowserOrigin)
 	swaggerui.Register(router, config.Config.SwaggerEnabled)
 
 	// Initialize repositories.

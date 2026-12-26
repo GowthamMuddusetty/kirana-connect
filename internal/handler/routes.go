@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"github.com/GowthamMuddusetty/kirana-connect/internal/config"
 	"github.com/GowthamMuddusetty/kirana-connect/internal/middleware"
 	sessionrepo "github.com/GowthamMuddusetty/kirana-connect/internal/repo/session"
 	userrepo "github.com/GowthamMuddusetty/kirana-connect/internal/repo/user"
@@ -24,6 +25,11 @@ func SetupRoutes(
 		auth.POST("/refresh", userHandler.Refresh)
 		auth.POST("/logout", userHandler.Logout)
 	}
+
+	browser := router.Group(browserPath, browserGuard(config.Config.BrowserOrigin))
+	browser.POST("/login", userHandler.Login)
+	browser.POST("/refresh", userHandler.Refresh)
+	browser.POST("/logout", userHandler.Logout)
 
 	// Protected routes
 	protected := v1.Group("")

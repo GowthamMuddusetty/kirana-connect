@@ -59,7 +59,7 @@ func (h *UserHandler) Login(c *gin.Context) {
 		return
 	}
 
-	response.Success(c, http.StatusOK, "login successful", tokens, nil)
+	sendTokens(c, "login successful", tokens)
 }
 
 func (h *UserHandler) Register(c *gin.Context) {
@@ -186,8 +186,18 @@ func (h *UserHandler) Refresh(c *gin.Context) {
 		return
 	}
 	var req dto.RefreshTokenRequest
-
-	if err := bindAndValidateJSON(c, &req); err != nil {
+	browser := c.GetString(browserKey) != ""
+	if browser {
+		token, ok := browserToken(c)
+		if !ok {
+			return
+		}
+		if token == "" {
+			response.AbortWithError(c, 401, apperrors.CodeInvalidToken, "invalid or expired refresh token")
+			return
+		}
+		req.RefreshToken = token
+	} else if err := bindAndValidateJSON(c, &req); err != nil {
 		respondWithBindingError(c, err)
 		return
 	}
@@ -198,6 +208,9 @@ func (h *UserHandler) Refresh(c *gin.Context) {
 	tokens, err := h.service.Refresh(c.Request.Context(), req)
 	if err != nil {
 		if errors.Is(err, apperrors.ErrInvalidRefreshToken) {
+			if browser {
+				setRefreshCookie(c, "", time.Time{})
+			}
 			response.Error(c, http.StatusUnauthorized,
 				apperrors.CodeInvalidToken,
 				"invalid or expired refresh token")
@@ -209,22 +222,33 @@ func (h *UserHandler) Refresh(c *gin.Context) {
 		return
 	}
 
-	response.Success(c, http.StatusOK, "tokens refreshed successfully", tokens, nil)
+	sendTokens(c, "tokens refreshed successfully", tokens)
 }
 
 func (h *UserHandler) Logout(c *gin.Context) {
 	var req dto.LogoutRequest
-
-	if err := bindAndValidateJSON(c, &req); err != nil {
+	browser := c.GetString(browserKey) != ""
+	if browser {
+		token, ok := browserToken(c)
+		if !ok {
+			return
+		}
+		req.RefreshToken = token
+	} else if err := bindAndValidateJSON(c, &req); err != nil {
 		respondWithBindingError(c, err)
 		return
 	}
 
-	if err := h.service.Logout(c.Request.Context(), req); err != nil {
-		logger.WithRequest(c).Error("failed to logout")
-		respondWithInternalServerError(c)
-		return
-	}
+	if req.RefreshToken != "" {
+		if err := h.service.Logout(c.Request.Context(), req); err != nil {
+			logger.WithRequest(c).Error("failed to logout")
+			respondWithInternalServerError(c)
+			return
+		}
 
+	}
+	if browser {
+		setRefreshCookie(c, "", time.Time{})
+	}
 	response.Success(c, http.StatusOK, "logged out successfully", nil, nil)
 }

@@ -2,14 +2,18 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"os"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/GowthamMuddusetty/kirana-connect/pkg/logger"
 	"github.com/joho/godotenv"
 )
 
 type AppConfig struct {
+	BrowserOrigin         string
 	AppPort               string
 	DBUser                string
 	DBPassword            string
@@ -59,6 +63,7 @@ func LoadConfig() (AppConfig, error) {
 	}
 
 	cfg := AppConfig{
+		BrowserOrigin:         os.Getenv("BROWSER_ORIGIN"),
 		AppPort:               getEnv("APP_PORT", "8080"),
 		DBUser:                dbUser,
 		DBPassword:            dbPassword,
@@ -86,6 +91,24 @@ func LoadConfig() (AppConfig, error) {
 		return AppConfig{}, fmt.Errorf("invalid DB_SSL_MODE: %q", cfg.DBSSLMode)
 	}
 
+	if origin := cfg.BrowserOrigin; origin != "" {
+		if origin != "http://localhost:5173" {
+			u, err := url.Parse(origin)
+			if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || origin != "https://"+u.Host || strings.ContainsAny(origin, "* ,") || strings.HasSuffix(origin, ":") {
+				return AppConfig{}, fmt.Errorf("BROWSER_ORIGIN must be one HTTPS origin or http://localhost:5173")
+			}
+			if port := u.Port(); port != "" {
+				n, err := strconv.Atoi(port)
+				if err != nil || n < 1 || n > 65535 {
+					return AppConfig{}, fmt.Errorf("invalid BROWSER_ORIGIN port")
+				}
+			}
+		}
+		ttl, err := time.ParseDuration(cfg.JWTAccessExpiry)
+		if err != nil || ttl <= 0 || ttl > 15*time.Minute {
+			return AppConfig{}, fmt.Errorf("browser JWT_ACCESS_EXPIRY must be positive and at most 15m")
+		}
+	}
 	Config = cfg
 
 	logger.Logger.Info("Config loaded")

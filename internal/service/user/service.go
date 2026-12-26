@@ -87,6 +87,7 @@ func (s *UserService) Login(ctx context.Context, payload dto.LoginRequest) (dto.
 	}
 
 	sessionExpiresAt := time.Now().Add(sessionExpiry)
+	refreshExpiresAt := minTime(time.Now().Add(expiry), sessionExpiresAt)
 
 	err = s.txManager.WithinTransaction(ctx, func(tx *sql.Tx) error {
 		if err := s.sessionRepo.Create(ctx, tx, models.Session{
@@ -103,7 +104,7 @@ func (s *UserService) Login(ctx context.Context, payload dto.LoginRequest) (dto.
 			TokenHash: jwt.HashRefreshToken(refreshToken),
 			// Suppose the session has only 2 days remaining. Instead of giving the new refresh token another 7 days,
 			// we give it only 2 days.
-			ExpiresAt: minTime(time.Now().Add(expiry), sessionExpiresAt),
+			ExpiresAt: refreshExpiresAt,
 		})
 	})
 	if err != nil {
@@ -111,8 +112,9 @@ func (s *UserService) Login(ctx context.Context, payload dto.LoginRequest) (dto.
 	}
 
 	return dto.LoginResponse{
-		AccessToken:  accessToken,
-		RefreshToken: refreshToken,
+		AccessToken:      accessToken,
+		RefreshToken:     refreshToken,
+		RefreshExpiresAt: refreshExpiresAt,
 	}, nil
 }
 
@@ -204,6 +206,7 @@ func (s *UserService) Refresh(
 		return dto.LoginResponse{}, errors.New("invalid refresh token expiry")
 	}
 
+	var refreshExpiresAt time.Time
 	// 6. In one transaction, revoke the old token and save the new one.
 	err = s.txManager.WithinTransaction(ctx, func(tx *sql.Tx) error {
 		// Lock the session to prevent concurrent modifications.
@@ -233,13 +236,14 @@ func (s *UserService) Refresh(
 			return apperrors.ErrInvalidRefreshToken
 		}
 
+		refreshExpiresAt = minTime(time.Now().Add(expiry), session.ExpiresAt)
 		return s.refreshTokenRepo.CreateWithTx(ctx, tx, models.RefreshToken{
 			UserID:    user.ID,
 			SessionID: token.SessionID,
 			TokenHash: jwt.HashRefreshToken(refreshToken),
 			// Suppose the session has only 2 days remaining. Instead of giving the new refresh token another 7 days,
 			// we give it only 2 days.
-			ExpiresAt: minTime(time.Now().Add(expiry), session.ExpiresAt),
+			ExpiresAt: refreshExpiresAt,
 		})
 	})
 
@@ -259,8 +263,9 @@ func (s *UserService) Refresh(
 	}
 
 	return dto.LoginResponse{
-		AccessToken:  accessToken,
-		RefreshToken: refreshToken,
+		AccessToken:      accessToken,
+		RefreshToken:     refreshToken,
+		RefreshExpiresAt: refreshExpiresAt,
 	}, nil
 }
 

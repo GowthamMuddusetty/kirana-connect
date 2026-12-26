@@ -31,6 +31,118 @@ tags:
 - name: Users
 - name: Groceries
 paths:
+  /api/v1/auth/browser/login:
+    post:
+      tags: [Authentication]
+      operationId: browserLogin
+      summary: Browser login
+      description: Requires the configured Origin and credentials included. Returns only an access token in JSON.
+      parameters:
+        - name: X-Kirana-CSRF
+          in: header
+          required: true
+          schema: {type: string, enum: ['1']}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Access token issued and refresh cookie set
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Set-Cookie:
+              schema: {type: string}
+            Cache-Control:
+              schema: {type: string, enum: [no-store]}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BrowserTokens'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InvalidCredentials'
+        '403':
+          $ref: '#/components/responses/BrowserForbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/auth/browser/refresh:
+    post:
+      tags: [Authentication]
+      operationId: browserRefresh
+      summary: Browser refresh
+      description: Requires the configured Origin and credentials included. Send no body. The refresh token comes from the cookie.
+      parameters:
+        - name: X-Kirana-CSRF
+          in: header
+          required: true
+          schema: {type: string, enum: ['1']}
+      security:
+        - BrowserCookie: []
+      responses:
+        '200':
+          description: Access token issued and refresh cookie set
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Set-Cookie:
+              schema: {type: string}
+            Cache-Control:
+              schema: {type: string, enum: [no-store]}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BrowserTokens'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InvalidRefreshToken'
+        '403':
+          $ref: '#/components/responses/BrowserForbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/auth/browser/logout:
+    post:
+      tags: [Authentication]
+      operationId: browserLogout
+      summary: Browser logout
+      description: Requires the configured Origin and credentials included. Send no body. The refresh token comes from the cookie.
+      parameters:
+        - name: X-Kirana-CSRF
+          in: header
+          required: true
+          schema: {type: string, enum: ['1']}
+      security:
+        - BrowserCookie: []
+        - {}
+      responses:
+        '200':
+          description: Cookie cleared
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Set-Cookie:
+              schema: {type: string}
+            Cache-Control:
+              schema: {type: string, enum: [no-store]}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/BrowserForbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/v1/auth/register:
     post:
       tags:
@@ -451,11 +563,26 @@ components:
         format: uuid
       example: 123e4567-e89b-42d3-a456-426614174002
   securitySchemes:
+    BrowserCookie:
+      type: apiKey
+      in: cookie
+      name: kc_refresh
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    BrowserTokens:
+      type: object
+      required: [message, data]
+      properties:
+        message: {type: string}
+        data:
+          type: object
+          additionalProperties: false
+          required: [access_token]
+          properties:
+            access_token: {type: string}
     RegisterRequest:
       type: object
       additionalProperties: false
@@ -728,6 +855,15 @@ components:
             message:
               type: string
   responses:
+    BrowserForbidden:
+      description: Rejected origin, missing CSRF header or inactive account. CORS rejection can have an empty body.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
     RateLimited:
       description: Too many authentication requests
       headers:

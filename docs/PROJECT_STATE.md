@@ -3,7 +3,7 @@
 Last updated: 2026-12-26
 Current milestone: Part 06 — React foundation and secure browser authentication.
 Roadmap: V3.0, with PostgreSQL scope corrections.
-Part 05 baseline for Part 06 is `main` at `506859c`.
+Part 06A starts from `main` at `3e4a0c2` after the Part 05 documentation update.
 Part 01: Completed and merged via PR #18.
 Part 02: Completed for progression with documented limitations (PR #20, feature `5b23efb`, merge `1118b06`, 6 CI checks passed).
 Part 03: Completed and merged via PR #21 (feature `6211a00`, merge `61a1682`, all 6 CI checks passed as developer-reported).
@@ -29,7 +29,7 @@ The learning goal is to build a production-oriented full-stack application while
 | Local API | `http://localhost:1711/api/v1` |
 | API testing | Swagger UI, cURL, Hoppscotch (historical), PowerShell and PostgreSQL queries |
 | Version control | Git and GitHub; feature branches and pull requests |
-| Frontend | React + TypeScript + Vite planned; no completed UI reported |
+| Frontend | Separate `kirana-connect-ui` repository created for React, TypeScript and Vite. UI pending. |
 | Future infrastructure | Redis, Kafka, gRPC, Kubernetes and GCP; not yet implemented |
 
 ## 3. Completed implementation
@@ -171,7 +171,7 @@ No API contract changes in Part 04. See [Part 03 report](features/03-api-convent
 | Part 03 | API conventions and functional errors | Merged via PR #21 |
 | Part 04 | Automated auth/session regression tests | Merged via PR #22 |
 | Part 05 | Auth rate limiting and abuse protection | [Merged via PR #23](features/05-auth-rate-limiting.md) |
-| Part 06 | React foundation and browser auth | Next milestone, frontend pending |
+| Part 06 | React foundation and browser auth | [06A backend](features/06a-browser-auth.md) under review, 06B UI and 06C integration pending |
 | Parts 07–09 | Roles, recovery, verification, session management | Pending |
 | Parts 10–33 | Marketplace and launch foundations | Planned in ROADMAP.md |
 | Parts 34–37 | Redis, Kafka, service extraction/gRPC, Kubernetes | Optional learning/scaling |
@@ -182,7 +182,7 @@ No new ADR needed for Part 04. Existing ADR `docs/decisions/001-session-authenti
 
 ## 12. Next development step
 
-Begin [Part 06](ROADMAP.md#part-06--react-foundation-and-secure-browser-authentication) by documenting browser token storage, cookie scope, CSRF protection and allowed origins. Preserve the [Part 05 retry behavior](features/05-auth-rate-limiting.md) and coordinate refresh across tabs.
+Review the [Part 06A cookie contract](features/06a-browser-auth.md) and run CI. Build the React foundation in the separate UI repository in Part 06B. Verify browser behavior and cross-tab refresh in Part 06C.
 
 ## 13. How to maintain this file
 

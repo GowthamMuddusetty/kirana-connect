@@ -28,6 +28,7 @@ func setupConfigTest(t *testing.T) {
 
 	// Remove optional variables to test default values.
 	optionalEnv := []string{
+		"BROWSER_ORIGIN",
 		"APP_PORT",
 		"DB_HOST",
 		"DB_PORT",
@@ -310,5 +311,25 @@ func TestLoadConfig_InvalidSSLMode(t *testing.T) {
 				t.Fatalf("expected SSL validation error, got %v", err)
 			}
 		})
+	}
+}
+
+func TestBrowserSettings(t *testing.T) {
+	setupConfigTest(t)
+	for _, origin := range []string{"*", "null", "http://shop.example", "https://*.example", "https://shop.example/", "https://a.example,https://b.example", "https://user@api.example", "https://shop.example:99999"} {
+		t.Setenv("BROWSER_ORIGIN", origin)
+		if _, err := LoadConfig(); err == nil {
+			t.Errorf("accepted %q", origin)
+		}
+	}
+	for _, origin := range []string{"http://localhost:5173", "https://shop.example"} {
+		t.Setenv("BROWSER_ORIGIN", origin)
+		if _, err := LoadConfig(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("JWT_ACCESS_EXPIRY", "0s")
+	if _, err := LoadConfig(); err == nil {
+		t.Fatal("accepted invalid access lifetime")
 	}
 }
