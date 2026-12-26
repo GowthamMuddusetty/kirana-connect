@@ -63,7 +63,7 @@ Error example (HTTP 401):
 
 Create operations document HTTP 201. The specification also defines HTTP 400, 401, 403, 404, 409 and 500 where applicable. Reusable schemas cover requests, profile, tokens, grocery items, list metadata and errors. Grocery IDs use UUID format; grocery list currently has no pagination or filters. Refresh rotation requires clients to replace the old refresh token.
 
-Part 03 contract additions: strict request JSON schemas, byte-aware password policy (72 UTF-8 bytes enforced by Go; OpenAPI maxLength measures characters), normalized email/text, UTC grocery timestamps, integer INR paise, canonical grocery UUIDs, duplicate 409 and successful unchanged PATCH semantics. Every documented success/error response references the reusable X-Request-ID header. Current grocery list is still unpaginated. The future 429 and pagination rules are documented but not active.
+Part 03 contract additions: strict request JSON schemas, byte-aware password policy (72 UTF-8 bytes enforced by Go; OpenAPI maxLength measures characters), normalized email/text, UTC grocery timestamps, integer INR paise, canonical grocery UUIDs, duplicate 409 and successful unchanged PATCH semantics. Every documented success/error response references the reusable X-Request-ID header. Current grocery list is still unpaginated. Pagination remains planned. [Part 05](05-auth-rate-limiting.md) activates 429 on login, register and refresh with Retry-After, Cache-Control and X-Request-ID.
 
 ## 5. Verification checklist
 

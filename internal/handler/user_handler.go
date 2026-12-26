@@ -3,6 +3,7 @@ package handler
 import (
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/GowthamMuddusetty/kirana-connect/internal/apperrors"
 	"github.com/GowthamMuddusetty/kirana-connect/internal/dto"
@@ -13,18 +14,30 @@ import (
 )
 
 type UserHandler struct {
-	service user_service.UserServiceInterface
+	service                  user_service.UserServiceInterface
+	login, register, refresh authLimits
 }
 
 func NewUserHandler(service user_service.UserServiceInterface) *UserHandler {
-	return &UserHandler{service: service}
+	return &UserHandler{
+		service:  service,
+		login:    newAuthLimits(20, 3*time.Second, 5, 12*time.Second),
+		register: newAuthLimits(5, time.Minute, 3, 2*time.Minute),
+		refresh:  newAuthLimits(60, time.Second, 5, 12*time.Second),
+	}
 }
 
 func (h *UserHandler) Login(c *gin.Context) {
+	if !h.login.allowIP(c) {
+		return
+	}
 	var req dto.LoginRequest
 
 	if err := bindAndValidateJSON(c, &req); err != nil {
 		respondWithBindingError(c, err)
+		return
+	}
+	if !h.login.allowSubject(c, req.Email) {
 		return
 	}
 
@@ -40,7 +53,7 @@ func (h *UserHandler) Login(c *gin.Context) {
 				apperrors.CodeAccountInactive, "your account is inactive")
 
 		default:
-			logger.WithRequest(c).Errorf("failed to login: %v", err)
+			logger.WithRequest(c).Error("failed to login")
 			respondWithInternalServerError(c)
 		}
 		return
@@ -50,10 +63,16 @@ func (h *UserHandler) Login(c *gin.Context) {
 }
 
 func (h *UserHandler) Register(c *gin.Context) {
+	if !h.register.allowIP(c) {
+		return
+	}
 	var req dto.CreateUserRequest
 
 	if err := bindAndValidateJSON(c, &req); err != nil {
 		respondWithBindingError(c, err)
+		return
+	}
+	if !h.register.allowSubject(c, req.Email) {
 		return
 	}
 
@@ -68,7 +87,7 @@ func (h *UserHandler) Register(c *gin.Context) {
 				apperrors.CodeConflict, "phone number already exists")
 
 		default:
-			logger.WithRequest(c).Errorf("failed to register user: %v", err)
+			logger.WithRequest(c).Error("failed to register user")
 			respondWithInternalServerError(c)
 		}
 
@@ -163,10 +182,16 @@ func (h *UserHandler) UpdateUser(c *gin.Context) {
 }
 
 func (h *UserHandler) Refresh(c *gin.Context) {
+	if !h.refresh.allowIP(c) {
+		return
+	}
 	var req dto.RefreshTokenRequest
 
 	if err := bindAndValidateJSON(c, &req); err != nil {
 		respondWithBindingError(c, err)
+		return
+	}
+	if !h.refresh.allowSubject(c, req.RefreshToken) {
 		return
 	}
 
@@ -179,7 +204,7 @@ func (h *UserHandler) Refresh(c *gin.Context) {
 			return
 		}
 
-		logger.WithRequest(c).Errorf("failed to refresh token: %v", err)
+		logger.WithRequest(c).Error("failed to refresh token")
 		respondWithInternalServerError(c)
 		return
 	}
@@ -196,7 +221,7 @@ func (h *UserHandler) Logout(c *gin.Context) {
 	}
 
 	if err := h.service.Logout(c.Request.Context(), req); err != nil {
-		logger.WithRequest(c).Errorf("failed to logout: %v", err)
+		logger.WithRequest(c).Error("failed to logout")
 		respondWithInternalServerError(c)
 		return
 	}

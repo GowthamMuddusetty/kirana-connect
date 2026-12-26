@@ -13,7 +13,7 @@ func ApplyCORS(router *gin.Engine) {
 		AllowOrigins:     []string{"*"}, // Change "*" to specific origins if needed
 		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowHeaders:     []string{"Origin", "Content-Type", "Accept", "Authorization"},
-		ExposeHeaders:    []string{"X-Request-ID"},
+		ExposeHeaders:    []string{"X-Request-ID", "Retry-After"},
 		AllowCredentials: false,
 		MaxAge:           12 * time.Hour,
 	}))

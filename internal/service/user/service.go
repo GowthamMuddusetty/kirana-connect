@@ -40,10 +40,14 @@ func NewUserService(
 	}
 }
 
+// Match the registration bcrypt cost on missing accounts without creating a user.
+const dummyLoginHash = "$2a$10$L1Q.qtuSquNOVP9Phm.6zOynFEFjQZn44Eg0UVkrxxgdJY/QPpQUq"
+
 func (s *UserService) Login(ctx context.Context, payload dto.LoginRequest) (dto.LoginResponse, error) {
 	user, err := s.UserRepo.GetByEmail(ctx, payload.Email)
 	if err != nil {
 		if errors.Is(err, apperrors.ErrUserNotFound) {
+			_ = bcrypt.CompareHashAndPassword([]byte(dummyLoginHash), []byte(payload.Password))
 			return dto.LoginResponse{}, apperrors.ErrInvalidCredentials
 		}
 		return dto.LoginResponse{}, err

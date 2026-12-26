@@ -328,7 +328,7 @@ func TestUserHandler(t *testing.T) {
 			ms := new(MockUserService)
 			tt.setupMock(ms)
 
-			h := &UserHandler{service: ms}
+			h := NewUserHandler(ms)
 
 			r := gin.Default()
 			r.POST("/auth/register", h.Register)
@@ -442,7 +442,7 @@ func TestLoginHandler(t *testing.T) {
 			ms := new(MockUserService)
 			tt.setupMock(ms)
 
-			h := &UserHandler{service: ms}
+			h := NewUserHandler(ms)
 
 			r := gin.Default()
 			r.POST("/auth/login", h.Login)

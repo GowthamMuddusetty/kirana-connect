@@ -310,7 +310,7 @@ Use a disposable test database and never share real tokens in logs, screenshots 
 - [ ] Add full authentication middleware, JWT and service/handler session regression tests in Part 04. Session/refresh repository tests pass; Part 03 adds request ID middleware tests (not comprehensive auth tests).
 - [ ] Test actual login failures at session insert, refresh insert and transaction commit: no tokens should be returned. Part 03 handler generic-500 coverage passed; real auth rollback remains pending.
 - [ ] Prove actual database lock contention with coordinated transactions; test concurrent refresh/logout and reuse revocation failure.
-- [ ] Add rate limiting for login, register and refresh.
+- [x] Apply [Part 05 rate limits](05-auth-rate-limiting.md) to login, register and refresh.
 - [ ] Implement RBAC and resource-level authorization (customers, vendors, administrators and staff).
 - [ ] Add password reset/change, email/phone verification and account/session management.
 - [ ] Review whether expired or rotated refresh tokens should be accepted for logout; verify ownership consistency and revocation policy.

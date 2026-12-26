@@ -15,10 +15,10 @@ In [cmd/server/main.go](../cmd/server/main.go), the application:
 1. Loads settings from the environment and, if present, `.env.local`. It checks that the JWT secret is at least 32 characters.
 2. Opens and pings the configured PostgreSQL database, and sets connection-pool limits. If the connection fails, startup returns.
 3. Runs the SQL migrations found under `internal/migrations`, validating checksums/history and applying each pending migration with its tracking row in one transaction under an advisory lock.
-4. Creates the Gin router, registers RequestIDMiddleware before CORS and application routes, applies CORS (exposes X-Request-ID) and registers Swagger routes only when enabled.
+4. Creates the Gin router, registers RequestIDMiddleware before CORS and application routes, applies CORS (exposes X-Request-ID and Retry-After) and registers Swagger routes only when enabled.
 5. Creates the user, grocery, refresh-token and session repositories, plus a transaction manager, using the shared database connection.
 6. Passes repositories and the transaction manager to services, then passes services to handlers.
-7. Registers routes and starts the HTTP server on the configured application port.
+7. The user handler applies [Part 05 limits](features/05-auth-rate-limiting.md) before auth service calls. The server registers routes and starts the HTTP server on the configured application port.
 8. Handles shutdown signals, shuts down HTTP and closes the DB pool.
 
 ## Dependency flow

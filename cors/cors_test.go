@@ -30,4 +30,8 @@ func TestExposeRequestID(t *testing.T) {
 		recorder.Header().Get("Access-Control-Expose-Headers"),
 		"X-Request-Id",
 	)
+	require.Contains(t,
+		recorder.Header().Get("Access-Control-Expose-Headers"),
+		"Retry-After",
+	)
 }
