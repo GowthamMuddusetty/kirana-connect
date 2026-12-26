@@ -1,13 +1,14 @@
 # KiranaConnect — Project State
 
 Last updated: 2026-12-26
-Current milestone: Part 05 — Authentication rate limiting and abuse protection.
+Current milestone: Part 06 — React foundation and secure browser authentication.
 Roadmap: V3.0, with PostgreSQL scope corrections.
-Working branch: `feature/05-auth-rate-limiting` based on `69a798f`.
+Part 05 baseline for Part 06 is `main` at `506859c`.
 Part 01: Completed and merged via PR #18.
 Part 02: Completed for progression with documented limitations (PR #20, feature `5b23efb`, merge `1118b06`, 6 CI checks passed).
 Part 03: Completed and merged via PR #21 (feature `6211a00`, merge `61a1682`, all 6 CI checks passed as developer-reported).
 Part 04: Completed and merged via PR #22 (feature `ded8176`, merge `ad97523`, all 6 CI checks passed).
+Part 05: Completed and merged via PR #23 (feature `707d17c`, merge `506859c`, all 6 CI checks passed).
 
 > Living document. Actual repository and test evidence take priority. See [Part 02 report](features/02-safe-migrations.md), [Part 03 report](features/03-api-conventions.md), and [Part 04 report](features/04-auth-tests.md) for current evidence; historical manual tests below are kept separate from automated evidence.
 
@@ -74,7 +75,7 @@ The learning goal is to build a production-oriented full-stack application while
 - [x] `internal/middleware/auth_test.go`: AuthMiddleware success and 15 failure cases (header, JWT, claims, session state/owner, inactive/missing user, DB errors).
 - [x] `internal/service/user/service_test.go`: Added login inactive/tx-failure, refresh rotation/cap/expiry/logout/reuse/owner/rollback, and logout idempotency unit tests.
 - [x] `internal/service/user/auth_integration_test.go` (`//go:build integration`): Isolated PostgreSQL 17 suite passing all 8 tests, including deterministic `pg_stat_activity` `FOR UPDATE` lock wait, rollback/recovery, composite FK (`23503`), session isolation, immediate invalidation, and concurrent refresh/logout.
-- [ ] Go `-race` detector run pending (Windows host has `CGO_ENABLED=0`).
+- [x] Go race tests passed on Linux during Part 05. Windows skipped this check because CGO was disabled.
 - [ ] PR, CI checks, and merge for `feature/04-auth-tests` pending.
 - See [Part 04 report](features/04-auth-tests.md).
 
@@ -169,8 +170,8 @@ No API contract changes in Part 04. See [Part 03 report](features/03-api-convent
 | Part 02 | Safe migrations and reproducible local environments | Merged via PR #20 |
 | Part 03 | API conventions and functional errors | Merged via PR #21 |
 | Part 04 | Automated auth/session regression tests | Merged via PR #22 |
-| Part 05 | Auth rate limiting and abuse protection | [Implemented locally](features/05-auth-rate-limiting.md), CI and merge pending |
-| Part 06 | React foundation and browser auth | Pending; no frontend implemented |
+| Part 05 | Auth rate limiting and abuse protection | [Merged via PR #23](features/05-auth-rate-limiting.md) |
+| Part 06 | React foundation and browser auth | Next milestone, frontend pending |
 | Parts 07–09 | Roles, recovery, verification, session management | Pending |
 | Parts 10–33 | Marketplace and launch foundations | Planned in ROADMAP.md |
 | Parts 34–37 | Redis, Kafka, service extraction/gRPC, Kubernetes | Optional learning/scaling |
@@ -181,7 +182,7 @@ No new ADR needed for Part 04. Existing ADR `docs/decisions/001-session-authenti
 
 ## 12. Next development step
 
-Review the [Part 05 defaults and verification](features/05-auth-rate-limiting.md), run CI and record the PR and merge. Continue with Part 06 browser authentication after review.
+Begin [Part 06](ROADMAP.md#part-06--react-foundation-and-secure-browser-authentication) by documenting browser token storage, cookie scope, CSRF protection and allowed origins. Preserve the [Part 05 retry behavior](features/05-auth-rate-limiting.md) and coordinate refresh across tabs.
 
 ## 13. How to maintain this file
 

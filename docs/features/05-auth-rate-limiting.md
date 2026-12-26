@@ -1,6 +1,8 @@
 # Part 05 — Authentication rate limiting
 
-Implemented on feature/05-auth-rate-limiting against the supplied working tree at 69a798f. Local verification is separate from CI and merge.
+[PR #23](https://github.com/GowthamMuddusetty/kirana-connect/pull/23) merged feature commit `707d17c` into `main` at `506859c`. All six GitHub checks passed. Both push and pull request workflows built the binary, ran lint and ran unit tests.
+
+Windows passed unit tests, vet and build. CGO was disabled there. The full race suite passed separately on Linux. PostgreSQL integration tests also ran separately from CI.
 
 ## Request flow
 
